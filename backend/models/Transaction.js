@@ -16,7 +16,13 @@ const transactionSchema = new mongoose.Schema({
       'ENTRY_FEE_REFUND',
       'ENTRY_FEE_PAYOUT',
       'PLATFORM_COMMISSION',
-      'BUY_NOW_PAYMENT'
+      'BUY_NOW_PAYMENT',
+      'WALLET_DEPOSIT',
+      'WALLET_WITHDRAWAL',
+      'ESCROW_HOLD_PAYOUT',
+      'ESCROW_RELEASE_PAYOUT',
+      'ESCROW_UNSHIPPED_REFUND',
+      'SELLER_NON_SHIPMENT_PENALTY'
     ],
     required: true
   },

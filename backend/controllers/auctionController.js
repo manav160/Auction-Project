@@ -1,6 +1,7 @@
 const { isValidObjectId } = require('mongoose');
 const Auction = require('../models/Auction');
 const Participation = require('../models/Participation');
+const User = require('../models/User');
 const { enrichAuction, enrichAuctions } = require('../utils/enricher');
 const AuctionService = require('../services/auctionService');
 const WalletService = require('../services/walletService');
@@ -8,6 +9,71 @@ const PlatformSettingsService = require('../services/platformSettingsService');
 const { withTransaction } = require('../utils/transaction');
 const { placeBid, getBidHistory } = require('./bidController');
 const { extendAuction } = require('./extendController');
+
+/**
+ * Validates that startingPrice is strictly below 70% of buyNowPrice so Buy Now is active at launch.
+ */
+const validateBuyNowPricing = (startingPrice, buyNowPrice) => {
+  if (buyNowPrice == null) return null;
+  if (isNaN(buyNowPrice) || buyNowPrice <= 0) {
+    return 'Buy Now price must be greater than 0';
+  }
+  if (!(startingPrice < buyNowPrice * 0.7)) {
+    return `Starting price (₹${startingPrice}) must be strictly below 70% of Buy Now price (₹${buyNowPrice}) so Buy Now is available at launch.`;
+  }
+  return null;
+};
+
+const MIN_DURATION_MS = 15 * 60 * 1000;
+const MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Validates auction duration is between 15 minutes and 30 days.
+ */
+const validateAuctionDuration = (startDate, endDate) => {
+  const startMs = startDate ? new Date(startDate).getTime() : Date.now();
+  const endMs = new Date(endDate).getTime();
+  const durationMs = endMs - startMs;
+
+  if (Number.isNaN(durationMs)) {
+    return 'Invalid start or end date.';
+  }
+  if (durationMs < MIN_DURATION_MS) {
+    return 'Auction duration must be at least 15 minutes.';
+  }
+  if (durationMs > MAX_DURATION_MS) {
+    return 'Auction duration cannot exceed 30 days.';
+  }
+  return null;
+};
+
+/**
+ * Parses, validates (>= ₹10), deduplicates, and sorts bidIncrementOptions ascending.
+ */
+const sanitizeBidIncrementOptions = (rawOptions) => {
+  if (rawOptions === undefined || rawOptions === null || rawOptions === '') {
+    return { options: [100, 500, 1000], error: null };
+  }
+  let parsed = rawOptions;
+  if (!Array.isArray(parsed)) {
+    try {
+      parsed = JSON.parse(rawOptions);
+    } catch {
+      return { options: null, error: 'Bid increments must be positive amounts of at least ₹10.' };
+    }
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return { options: null, error: 'Bid increments must be positive amounts of at least ₹10.' };
+  }
+  const nums = parsed.map(Number);
+  if (nums.some((n) => !Number.isFinite(n) || n < 10)) {
+    return { options: null, error: 'Bid increments must be positive amounts of at least ₹10.' };
+  }
+  return {
+    options: [...new Set(nums)].sort((a, b) => a - b),
+    error: null
+  };
+};
 
 /**
  * Builds MongoDB query filter from request parameters
@@ -111,10 +177,33 @@ const getAuctionById = async (req, res) => {
 // @route   POST /api/auctions
 const createAuction = async (req, res) => {
   try {
+    const seller = await User.findById(req.user.id);
+    if (!seller) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (seller.sellingSuspendedUntil && Date.now() >= new Date(seller.sellingSuspendedUntil).getTime()) {
+      seller.sellingSuspendedUntil = null;
+      seller.nonShipmentStrikes = 0;
+      await seller.save();
+    }
+
+    if (seller.sellingSuspendedUntil) {
+      return res.status(403).json({
+        message: `Your selling privileges are suspended until ${new Date(seller.sellingSuspendedUntil).toLocaleString()} due to repeated non-shipment strikes.`
+      });
+    }
+
+    if ((seller.unpaidPenalty || 0) > 0) {
+      return res.status(403).json({
+        message: `You have an unpaid non-shipment penalty of ₹${seller.unpaidPenalty}. Deposit funds to clear it before listing new auctions.`
+      });
+    }
+
     const settings = await PlatformSettingsService.getSettings();
     const {
       title, description, startingPrice, buyNowPrice, category = 'Other', condition = 'NEW',
-      startDate, endDate, bidIncrementOptions, maxParticipants, endCondition,
+      startDate, endDate, bidIncrementOptions,
       listingType = 'STANDARD', entryFee = 0
     } = req.body;
 
@@ -126,6 +215,16 @@ const createAuction = async (req, res) => {
       return res.status(400).json({ message: 'End date must be in the future' });
     }
 
+    const durationError = validateAuctionDuration(startDate, endDate);
+    if (durationError) {
+      return res.status(400).json({ message: durationError });
+    }
+
+    const { options: sanitizedIncrements, error: incrementError } = sanitizeBidIncrementOptions(bidIncrementOptions);
+    if (incrementError) {
+      return res.status(400).json({ message: incrementError });
+    }
+
     const numericStartingPrice = parseFloat(startingPrice);
     if (numericStartingPrice <= 0) {
       return res.status(400).json({ message: 'Starting price must be greater than 0' });
@@ -134,10 +233,9 @@ const createAuction = async (req, res) => {
     let numericBuyNowPrice = null;
     if (buyNowPrice != null && buyNowPrice !== '') {
       numericBuyNowPrice = parseFloat(buyNowPrice);
-      if (numericBuyNowPrice <= numericStartingPrice) {
-        return res.status(400).json({
-          message: `Buy Now price (₹${numericBuyNowPrice}) must be greater than starting price (₹${numericStartingPrice})`
-        });
+      const pricingError = validateBuyNowPricing(numericStartingPrice, numericBuyNowPrice);
+      if (pricingError) {
+        return res.status(400).json({ message: pricingError });
       }
     }
 
@@ -148,11 +246,16 @@ const createAuction = async (req, res) => {
 
     const isPremium = listingType.toUpperCase() === 'PREMIUM';
     const finalValueCommissionPct = isPremium ? settings.premiumCommissionPct : settings.standardCommissionPct;
-    const allowedMaxParticipants = maxParticipants
-      ? parseInt(maxParticipants, 10)
-      : (isPremium ? settings.maxPremiumParticipants : settings.maxStandardParticipants);
+    const allowedMaxParticipants = isPremium
+      ? settings.maxPremiumParticipants
+      : settings.maxStandardParticipants;
 
     const imageUrl = req.file ? req.file.path : null;
+    const effectiveStartDate = startDate ? new Date(startDate) : new Date();
+    const saveAsDraft = req.body.status === 'DRAFT' || req.body.saveAsDraft === true || req.body.saveAsDraft === 'true';
+    const initialStatus = saveAsDraft
+      ? 'DRAFT'
+      : (effectiveStartDate.getTime() > Date.now() ? 'SCHEDULED' : 'ACTIVE');
 
     const auction = await withTransaction(async (session) => {
       const [newAuction] = await Auction.create([{
@@ -162,20 +265,18 @@ const createAuction = async (req, res) => {
         buyNowPrice: numericBuyNowPrice,
         category,
         condition,
-        startDate: startDate ? new Date(startDate) : Date.now(),
+        startDate: effectiveStartDate,
         endDate,
         imageUrl,
         sellerId: req.user.id,
-        bidIncrementOptions: bidIncrementOptions
-          ? (Array.isArray(bidIncrementOptions) ? bidIncrementOptions : JSON.parse(bidIncrementOptions))
-          : [100, 500, 1000],
+        bidIncrementOptions: sanitizedIncrements,
         maxParticipants: allowedMaxParticipants,
-        endCondition: endCondition || 'either',
+        endCondition: 'time',
         listingType: isPremium ? 'PREMIUM' : 'STANDARD',
         premiumFeePaid: isPremium ? settings.premiumListingFee : 0,
         entryFee: numericEntryFee,
         finalValueCommissionPct,
-        status: 'DRAFT'
+        status: initialStatus
       }], { session, ordered: true });
 
       if (isPremium) {
@@ -189,8 +290,12 @@ const createAuction = async (req, res) => {
       return newAuction;
     });
 
-    const startedAuction = await AuctionService.startAuction(auction._id);
-    res.status(201).json(startedAuction || auction);
+    if (auction.status === 'SCHEDULED') {
+      await AuctionService.scheduleAuctionStart(auction);
+    } else if (auction.status === 'ACTIVE') {
+      await AuctionService.scheduleAuctionEnd(auction);
+    }
+    res.status(201).json(auction);
   } catch (error) {
     console.error('Create Auction Error:', error);
     res.status(400).json({ message: error.message || 'Server error creating auction' });
@@ -241,7 +346,19 @@ const updateAuction = async (req, res) => {
     }
 
     if (buyNowPrice !== undefined) {
-      updateFields.buyNowPrice = buyNowPrice ? parseFloat(buyNowPrice) : null;
+      updateFields.buyNowPrice = buyNowPrice !== '' && buyNowPrice !== null ? parseFloat(buyNowPrice) : null;
+    }
+
+    if (updateFields.startingPrice !== undefined || updateFields.buyNowPrice !== undefined) {
+      const existingForPricing = await Auction.findById(req.params.id).select('startingPrice buyNowPrice');
+      if (existingForPricing) {
+        const effectiveStart = updateFields.startingPrice !== undefined ? updateFields.startingPrice : existingForPricing.startingPrice;
+        const effectiveBuyNow = updateFields.buyNowPrice !== undefined ? updateFields.buyNowPrice : existingForPricing.buyNowPrice;
+        const pricingError = validateBuyNowPricing(effectiveStart, effectiveBuyNow);
+        if (pricingError) {
+          return res.status(400).json({ message: pricingError });
+        }
+      }
     }
 
     if (endDate) {
@@ -251,12 +368,30 @@ const updateAuction = async (req, res) => {
       updateFields.endDate = new Date(endDate);
     }
 
-    if (bidIncrementOptions) {
-      updateFields.bidIncrementOptions = Array.isArray(bidIncrementOptions) ? bidIncrementOptions : JSON.parse(bidIncrementOptions);
+    if (req.body.startDate) {
+      updateFields.startDate = new Date(req.body.startDate);
     }
 
-    if (req.body.maxParticipants) updateFields.maxParticipants = parseInt(req.body.maxParticipants, 10);
-    if (req.body.startDate) updateFields.startDate = new Date(req.body.startDate);
+    if (updateFields.endDate || updateFields.startDate) {
+      const existingForDates = await Auction.findById(req.params.id).select('startDate endDate');
+      if (existingForDates) {
+        const effectiveStartDate = updateFields.startDate || existingForDates.startDate;
+        const effectiveEndDate = updateFields.endDate || existingForDates.endDate;
+        const durationError = validateAuctionDuration(effectiveStartDate, effectiveEndDate);
+        if (durationError) {
+          return res.status(400).json({ message: durationError });
+        }
+      }
+    }
+
+    if (bidIncrementOptions !== undefined) {
+      const { options: sanitizedIncrements, error: incrementError } = sanitizeBidIncrementOptions(bidIncrementOptions);
+      if (incrementError) {
+        return res.status(400).json({ message: incrementError });
+      }
+      updateFields.bidIncrementOptions = sanitizedIncrements;
+    }
+
     if (req.file) updateFields.imageUrl = req.file.path;
 
     const updatedAuction = await Auction.findOneAndUpdate(
@@ -277,8 +412,20 @@ const updateAuction = async (req, res) => {
       return res.status(400).json({ message: 'Failed to update auction' });
     }
 
-    if (endDate) {
-      await AuctionService.scheduleAuctionEnd(updatedAuction);
+    if (updatedAuction.status !== 'DRAFT' && (endDate || req.body.startDate)) {
+      if (new Date(updatedAuction.startDate).getTime() > Date.now()) {
+        if (updatedAuction.status === 'ACTIVE') {
+          updatedAuction.status = 'SCHEDULED';
+          await Auction.updateOne({ _id: updatedAuction._id }, { $set: { status: 'SCHEDULED' } });
+          AuctionService.cancelScheduledEnd(updatedAuction._id);
+        }
+        await AuctionService.scheduleAuctionStart(updatedAuction);
+      } else if (updatedAuction.status === 'SCHEDULED') {
+        const started = await AuctionService.startAuction(updatedAuction._id);
+        if (started) return res.json(started);
+      } else if (endDate) {
+        await AuctionService.scheduleAuctionEnd(updatedAuction);
+      }
     }
 
     res.json(updatedAuction);
@@ -327,6 +474,7 @@ const deleteAuction = async (req, res) => {
     });
 
     AuctionService.cancelScheduledEnd(req.params.id);
+    AuctionService.cancelScheduledStart(req.params.id);
     res.json({ message: 'Auction deleted successfully' });
   } catch (error) {
     console.error('Delete Auction Error:', error);
@@ -385,15 +533,78 @@ const closeAuction = async (req, res) => {
       return res.status(400).json({ message: 'Auction is already closed or resolved' });
     }
 
+    if ((auction.bids || []).length > 0) {
+      return res.status(400).json({ message: 'Cannot cancel an auction after bids have been placed.' });
+    }
+
     const updatedAuction = await AuctionService.cancelAuctionWithRefunds(auction._id, req.user.id);
 
     res.json({
-      message: 'Auction closed successfully and all entry fees refunded',
+      message: 'Auction closed successfully and all entry deposits refunded',
       auction: updatedAuction
     });
   } catch (error) {
     console.error('Close Auction Error:', error);
-    res.status(400).json({ message: error.message || 'Server error' });
+    res.status(error.statusCode || 400).json({ message: error.message || 'Server error' });
+  }
+};
+
+// @desc    Publish a DRAFT auction (sets SCHEDULED or ACTIVE and starts timer)
+// @route   POST /api/auctions/:id/publish
+const publishAuction = async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid auction ID' });
+    }
+
+    const existing = await Auction.findById(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Auction not found' });
+
+    if (existing.sellerId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Only the seller can publish this auction' });
+    }
+
+    if (existing.status !== 'DRAFT') {
+      return res.status(400).json({ message: 'Only DRAFT auctions can be published' });
+    }
+
+    if (new Date(existing.endDate) <= new Date()) {
+      return res.status(400).json({ message: 'End date must be in the future before publishing' });
+    }
+
+    const durationError = validateAuctionDuration(existing.startDate, existing.endDate);
+    if (durationError) {
+      return res.status(400).json({ message: durationError });
+    }
+
+    const targetStatus = new Date(existing.startDate).getTime() > Date.now() ? 'SCHEDULED' : 'ACTIVE';
+
+    const publishedAuction = await Auction.findOneAndUpdate(
+      { _id: existing._id, sellerId: req.user.id, status: 'DRAFT' },
+      { $set: { status: targetStatus } },
+      { returnDocument: 'after' }
+    );
+
+    if (!publishedAuction) {
+      return res.status(400).json({ message: 'Auction could not be published' });
+    }
+
+    if (publishedAuction.status === 'SCHEDULED') {
+      await AuctionService.scheduleAuctionStart(publishedAuction);
+    } else {
+      await AuctionService.scheduleAuctionEnd(publishedAuction);
+    }
+
+    res.json({
+      success: true,
+      message: publishedAuction.status === 'SCHEDULED'
+        ? 'Auction published and scheduled for future start.'
+        : 'Auction published and is now LIVE!',
+      auction: publishedAuction
+    });
+  } catch (error) {
+    console.error('Publish Auction Error:', error);
+    res.status(400).json({ message: error.message || 'Server error publishing auction' });
   }
 };
 
@@ -404,6 +615,7 @@ module.exports = {
   buyNow,
   updateAuction,
   deleteAuction,
+  publishAuction,
   getSellerAuctions,
   getParticipants,
   placeBid,

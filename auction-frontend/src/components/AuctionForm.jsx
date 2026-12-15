@@ -17,15 +17,14 @@ const AuctionForm = ({ onAuctionCreated }) => {
     condition: 'NEW',
     startDate: '',
     endDate: '',
-    maxParticipants: 15,
     bidIncrementOptions: [100, 500, 1000],
-    endCondition: 'either',
     listingType: 'STANDARD',
     entryFee: 0,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const panelRef = useRef(null);
+  const maxRoomCapacity = formData.listingType === 'PREMIUM' ? 100 : 15;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -37,15 +36,24 @@ const AuctionForm = ({ onAuctionCreated }) => {
     setLoading(true);
     setError('');
     try {
+      const parsedStart = parseFloat(formData.startingPrice);
+      const parsedBuyNow = formData.buyNowPrice !== '' && formData.buyNowPrice != null
+        ? parseFloat(formData.buyNowPrice)
+        : null;
+
+      if (parsedBuyNow !== null && !(parsedStart < parsedBuyNow * 0.7)) {
+        setError(`Starting price (₹${parsedStart}) must be strictly below 70% of Buy Now price (₹${parsedBuyNow}) so Buy Now is available at launch.`);
+        animateAuctionError(panelRef.current);
+        setLoading(false);
+        return;
+      }
+
       const payload = {
         ...formData,
-        startingPrice: parseFloat(formData.startingPrice),
+        startingPrice: parsedStart,
         entryFee: parseFloat(formData.entryFee) || 0,
-        maxParticipants: formData.endCondition === 'time' ? 9999 : parseInt(formData.maxParticipants, 10),
-        endDate: formData.endCondition === 'participants'
-          ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
-          : (formData.endDate || defaultEnd),
-        buyNowPrice: parseFloat(formData.buyNowPrice) || null,
+        endDate: formData.endDate || defaultEnd,
+        buyNowPrice: parsedBuyNow,
         category: formData.category,
         condition: formData.condition,
       };
@@ -56,8 +64,8 @@ const AuctionForm = ({ onAuctionCreated }) => {
       setFormData({
         title: '', description: '', startingPrice: '',
         startDate: '', endDate: '',
-        maxParticipants: 15, bidIncrementOptions: [100, 500, 1000],
-        endCondition: 'either', listingType: 'STANDARD', entryFee: 0,
+        bidIncrementOptions: [100, 500, 1000],
+        listingType: 'STANDARD', entryFee: 0,
         category: 'Other', condition: 'NEW', buyNowPrice: ''
       });
       animateAuctionSuccess(panelRef.current);
@@ -157,7 +165,7 @@ const AuctionForm = ({ onAuctionCreated }) => {
           </div>
 
           <div style={{ flex: 1 }}>
-            <label className="form-label">Buyer Entry Fee (₹)</label>
+            <label className="form-label">Refundable Entry Deposit (₹)</label>
             <input 
               type="number" 
               name="entryFee" 
@@ -168,7 +176,7 @@ const AuctionForm = ({ onAuctionCreated }) => {
               min="0" 
               max="1000" 
             />
-            <span className="form-hint" style={{ fontSize: '0.75rem' }}>₹0 = Free Entry</span>
+            <span className="form-hint" style={{ fontSize: '0.75rem' }}>₹0 = Free Entry · 100% refunded when auction ends</span>
           </div>
         </div>
 
@@ -182,9 +190,11 @@ const AuctionForm = ({ onAuctionCreated }) => {
             value={formData.buyNowPrice}
             onChange={handleChange}
             className="form-field"
-            min={formData.startingPrice ? parseFloat(formData.startingPrice) + 1 : 1}
+            min={formData.startingPrice ? Math.floor(parseFloat(formData.startingPrice) / 0.7) + 1 : 1}
           />
-          <span className="form-hint" style={{ fontSize: '0.75rem' }}>Leave blank for no instant purchase</span>
+          <span className="form-hint" style={{ fontSize: '0.75rem' }}>
+            Leave blank for no instant purchase · Starting price must be strictly below 70% of Buy Now price (Buy Now closes once bidding reaches 70%)
+          </span>
         </div>
 
         {/* Start date */}
@@ -203,52 +213,33 @@ const AuctionForm = ({ onAuctionCreated }) => {
           />
         </div>
 
-        {/* End condition */}
+        {/* End Date */}
         <div className="form-group">
-          <label className="form-label">End Condition</label>
-          <select 
-            name="endCondition" 
-            value={formData.endCondition}
-            onChange={handleChange} 
+          <label className="form-label">End Date &amp; Time</label>
+          <input
+            type="datetime-local"
+            name="endDate"
+            value={formData.endDate || defaultEnd}
+            onChange={handleChange}
+            required
             className="form-field"
-          >
-            <option value="time">Time only</option>
-            <option value="participants">Participants limit only</option>
-            <option value="either">Whichever comes first</option>
-          </select>
+            min={formData.startDate || defaultStart}
+          />
+          <span className="form-hint" style={{ fontSize: '0.75rem' }}>
+            Auctions run until this scheduled end time (with anti-sniping extensions) or Buy Now
+          </span>
         </div>
 
-        {/* End Date */}
-        {formData.endCondition !== 'participants' && (
-          <div className="form-group">
-            <label className="form-label">End Date &amp; Time</label>
-            <input
-              type="datetime-local"
-              name="endDate"
-              value={formData.endDate || defaultEnd}
-              onChange={handleChange}
-              required
-              className="form-field"
-              min={formData.startDate || defaultStart}
-            />
+        {/* Tier Room Capacity */}
+        <div className="form-group">
+          <label className="form-label">Max Room Capacity</label>
+          <div className="form-field" style={{ opacity: 0.9, cursor: 'default' }}>
+            {maxRoomCapacity} participants ({formData.listingType === 'PREMIUM' ? 'Premium Tier' : 'Standard Tier'})
           </div>
-        )}
-
-        {/* Max Participants */}
-        {formData.endCondition !== 'time' && (
-          <div className="form-group">
-            <label className="form-label">Max Participants</label>
-            <input 
-              type="number" 
-              name="maxParticipants" 
-              value={formData.maxParticipants}
-              onChange={handleChange} 
-              className="form-field" 
-              min="2" 
-              max={formData.listingType === 'PREMIUM' ? 100 : 15} 
-            />
-          </div>
-        )}
+          <span className="form-hint" style={{ fontSize: '0.75rem' }}>
+            Caps how many buyers can join this room; filling the room does not close the auction early
+          </span>
+        </div>
 
         <button type="submit" disabled={loading} className="primary-button">
           {loading ? 'Creating...' : formData.listingType === 'PREMIUM' ? 'Pay ₹500 & Launch Premium Auction' : 'Launch Auction'}

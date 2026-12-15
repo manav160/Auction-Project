@@ -14,7 +14,7 @@ const AuctionCard = ({ auction, onExtend, onToggleWatchlist }) => {
 
   const isLive = rawStatus === 'ACTIVE';
   const isPremium = auction.listingType === 'PREMIUM';
-  const hasBuyNow = auction.buyNowPrice && auction.buyNowPrice > 0 && (!auction.currentHighestBid || auction.currentHighestBid < 0.8 * auction.buyNowPrice);
+  const hasBuyNow = auction.buyNowPrice && auction.buyNowPrice > 0 && (!auction.currentHighestBid || auction.currentHighestBid < 0.7 * auction.buyNowPrice);
 
   const imageSrc = getImageUrl(auction.picture || auction.imageUrl);
   const timeRemaining = formatTimeLeft(auction.endDate, rawStatus);
@@ -101,7 +101,7 @@ const AuctionCard = ({ auction, onExtend, onToggleWatchlist }) => {
             </div>
 
             <div className="meta-item">
-              <span className="meta-label">Entry Fee</span>
+              <span className="meta-label">Entry Deposit</span>
               <span className="meta-val" style={{ color: auction.entryFee > 0 ? '#f59e0b' : '#10b981' }}>
                 {auction.entryFee > 0 ? formatCurrency(auction.entryFee) : 'Free'}
               </span>

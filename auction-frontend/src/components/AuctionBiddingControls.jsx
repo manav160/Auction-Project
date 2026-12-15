@@ -17,18 +17,29 @@ const AuctionBiddingControls = ({
 }) => {
   if (!isLive || auction.isOwner || !isBuyer) return null;
 
-  const showBuyNowAction = auction.buyNowPrice && (!auction.currentHighestBid || auction.currentHighestBid < 0.8 * auction.buyNowPrice);
+  const hasBuyNowConfigured = Boolean(auction.buyNowPrice && auction.buyNowPrice > 0);
+  const buyNowActive = hasBuyNowConfigured && (!auction.currentHighestBid || auction.currentHighestBid < 0.7 * auction.buyNowPrice);
 
   return (
     <>
       {/* Buy Now Option Box */}
-      {showBuyNowAction && (
+      {hasBuyNowConfigured && (
         <div className="buynow-action-box">
           <div className="buynow-action-info">
-            <h4>Instant Purchase Available</h4>
-            <p>Skip bidding and secure this item immediately.</p>
+            <h4>{buyNowActive ? 'Instant Purchase Available' : 'Buy Now Closed'}</h4>
+            <p>
+              {buyNowActive
+                ? 'Skip bidding and secure this item immediately. Buy Now closes once bidding reaches 70% of the Buy Now price.'
+                : 'Buy Now is disabled because bidding has reached 70% of the Buy Now price.'}
+            </p>
           </div>
-          <button onClick={onBuyNow} className="buynow-confirm-btn">
+          <button
+            onClick={onBuyNow}
+            disabled={!buyNowActive}
+            className="buynow-confirm-btn"
+            title={!buyNowActive ? 'Buy Now closes once bidding reaches 70% of the Buy Now price' : undefined}
+            style={!buyNowActive ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+          >
             <Zap size={16} style={{ marginRight: '6px' }} />
             Buy Now for {formatCurrency(auction.buyNowPrice)}
           </button>
@@ -40,7 +51,7 @@ const AuctionBiddingControls = ({
         <div className="join-action-box">
           <button onClick={onJoinToggle} className="btn-primary-action join-btn">
             {auction.entryFee > 0 
-              ? `Pay ${formatCurrency(auction.entryFee)} Entry Fee & Join Auction` 
+              ? `Pay ${formatCurrency(auction.entryFee)} Refundable Deposit & Join` 
               : 'Join Auction'}
           </button>
         </div>

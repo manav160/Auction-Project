@@ -1,9 +1,10 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
-import { Sun, Moon, LogOut, Menu, X, Gavel, Heart, Grid, ShieldCheck, User } from 'lucide-react';
+import { Sun, Moon, LogOut, Menu, X, Gavel, Heart, Grid, ShieldCheck, User, Wallet } from 'lucide-react';
 import './App.css';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { getImageUrl } from './utils/config';
+import { formatCurrency } from './utils/formatters';
 import LoadingSpinner from './components/LoadingSpinner';
 
 // Lazy-loaded route page components for code-splitting and faster initial load
@@ -13,13 +14,12 @@ const SellerDashboard = lazy(() => import('./pages/SellerDashboard'));
 const MyParticipationsPage = lazy(() => import('./pages/MyParticipationsPage'));
 const WatchlistPage = lazy(() => import('./pages/WatchlistPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 
 const AppShell = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { authenticated, userName, userRole, userAvatar, isAdmin, logout } = useAuth();
+  const { authenticated, userName, userRole, userAvatar, availableBalance, logout } = useAuth();
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => {
@@ -112,32 +112,33 @@ const AppShell = () => {
             <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Auctions
             </NavLink>
-            {!isAdmin && (
-              <NavLink to="/seller" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                My Auctions
-              </NavLink>
-            )}
-            {!isAdmin && (
-              <NavLink to="/my-participations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                My Bids
-              </NavLink>
-            )}
-            {!isAdmin && (
-              <NavLink to="/watchlist" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                Watchlist
-              </NavLink>
-            )}
-            {isAdmin && (
-              <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                Admin
-              </NavLink>
-            )}
+            <NavLink to="/seller" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              My Auctions
+            </NavLink>
+            <NavLink to="/my-participations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              My Bids
+            </NavLink>
+            <NavLink to="/watchlist" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Watchlist
+            </NavLink>
           </nav>
         )}
 
         <div className="nav-user-actions">
           {authenticated ? (
             <>
+              <Link
+                to="/profile"
+                className="user-profile-badge"
+                title="Manage Wallet & Profile"
+                style={{ gap: '6px', padding: '6px 12px' }}
+              >
+                <Wallet size={15} style={{ color: '#10b981' }} />
+                <span style={{ fontWeight: 700, color: '#10b981', fontSize: '0.88rem' }}>
+                  {formatCurrency(availableBalance)}
+                </span>
+              </Link>
+
               <Link to="/profile" className="user-profile-badge" title="View Profile">
                 <div className="user-avatar">
                   {avatarSrc ? (
@@ -196,34 +197,22 @@ const AppShell = () => {
                 <Grid size={18} />
                 <span>Auctions</span>
               </NavLink>
-              {!isAdmin && (
-                <NavLink to="/seller" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
-                  <Gavel size={18} />
-                  <span>My Auctions</span>
-                </NavLink>
-              )}
-              {!isAdmin && (
-                <NavLink to="/my-participations" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
-                  <ShieldCheck size={18} />
-                  <span>My Bids</span>
-                </NavLink>
-              )}
-              {!isAdmin && (
-                <NavLink to="/watchlist" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
-                  <Heart size={18} />
-                  <span>Watchlist</span>
-                </NavLink>
-              )}
+              <NavLink to="/seller" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
+                <Gavel size={18} />
+                <span>My Auctions</span>
+              </NavLink>
+              <NavLink to="/my-participations" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
+                <ShieldCheck size={18} />
+                <span>My Bids</span>
+              </NavLink>
+              <NavLink to="/watchlist" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
+                <Heart size={18} />
+                <span>Watchlist</span>
+              </NavLink>
               <NavLink to="/profile" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
                 <User size={18} />
                 <span>Profile</span>
               </NavLink>
-              {isAdmin && (
-                <NavLink to="/admin" className={({ isActive }) => `mobile-nav-item ${isActive ? 'active' : ''}`}>
-                  <ShieldCheck size={18} />
-                  <span>Admin</span>
-                </NavLink>
-              )}
             </nav>
           </div>
         </div>
@@ -235,11 +224,10 @@ const AppShell = () => {
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/" element={authenticated ? <HomePage /> : <Navigate to="/auth" replace />} />
           <Route path="/auction/:id" element={authenticated ? <AuctionDetailPage /> : <Navigate to="/auth" replace />} />
-          <Route path="/seller" element={authenticated && !isAdmin ? <SellerDashboard /> : <Navigate to="/auth" replace />} />
+          <Route path="/seller" element={authenticated ? <SellerDashboard /> : <Navigate to="/auth" replace />} />
           <Route path="/my-participations" element={authenticated ? <MyParticipationsPage /> : <Navigate to="/auth" replace />} />
           <Route path="/watchlist" element={authenticated ? <WatchlistPage /> : <Navigate to="/auth" replace />} />
           <Route path="/profile" element={authenticated ? <ProfilePage /> : <Navigate to="/auth" replace />} />
-          <Route path="/admin" element={authenticated && isAdmin ? <AdminDashboard /> : <Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </div>

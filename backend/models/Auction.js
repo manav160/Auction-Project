@@ -102,8 +102,8 @@ const auctionSchema = new mongoose.Schema({
   },
   endCondition: {
     type: String,
-    enum: ['time', 'participants', 'either'],
-    default: 'either'
+    enum: ['time'],
+    default: 'time'
   },
   // Business Model Fields
   listingType: {
@@ -153,6 +153,23 @@ const auctionSchema = new mongoose.Schema({
   }],
   // Embedded bids array — all bids for this auction live here
   bids: [embeddedBidSchema],
+  // Post-auction escrow & delivery fulfillment tracking
+  fulfillment: {
+    status: {
+      type: String,
+      enum: ['NONE', 'AWAITING_SHIPMENT', 'SHIPPED', 'DELIVERED', 'REFUNDED_TO_BUYER'],
+      default: 'NONE'
+    },
+    grossAmount: { type: Number, default: 0 },
+    commissionAmount: { type: Number, default: 0 },
+    escrowAmount: { type: Number, default: 0 },
+    penaltyCharged: { type: Number, default: 0 },
+    trackingInfo: { type: String, default: '' },
+    shipBy: { type: Date, default: null },
+    shippedAt: { type: Date, default: null },
+    autoReleaseAt: { type: Date, default: null },
+    deliveredAt: { type: Date, default: null }
+  },
   status: {
     type: String,
     enum: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PENDING_RESOLUTION', 'COMPLETED', 'CANCELED', 'UNSOLD'],

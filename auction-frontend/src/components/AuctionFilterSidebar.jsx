@@ -145,14 +145,14 @@ const AuctionFilterSidebar = ({
           </div>
         </div>
 
-        {/* Entry Fee Filter */}
+        {/* Entry Deposit Filter */}
         <div className="form-group">
-          <label className="form-label">Entry Fee Type</label>
+          <label className="form-label">Entry Deposit</label>
           <CustomSelect
             options={ENTRY_FEE_OPTIONS}
             value={entryFeeType}
             onChange={(val) => setEntryFeeType(val)}
-            placeholder="Any Entry Fee"
+            placeholder="Any Entry Deposit"
           />
         </div>
 

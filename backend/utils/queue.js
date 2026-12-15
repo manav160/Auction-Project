@@ -1,7 +1,9 @@
 
 
-  // Stores active timer references: auctionId -> timeoutId as key and pair and it is faster to access then direct object access
+  // Stores active timer references: auctionId -> timeoutId
   const activeTimers = new Map();
+  // Stores scheduled start timer references: auctionId -> timeoutId
+  const scheduledStartTimers = new Map();
 
   /**
    * Schedule a callback to fire at a specific time for a given auction.
@@ -46,8 +48,45 @@
     return activeTimers.size;
   }
 
+  function scheduleStart(auctionId, startDate, callback) {
+    cancelScheduledStart(auctionId);
+
+    const delay = new Date(startDate).getTime() - Date.now();
+    const safeDelay = Math.max(delay, 0);
+
+    const timerId = setTimeout(async () => {
+      scheduledStartTimers.delete(auctionId);
+      try {
+        await callback(auctionId);
+      } catch (err) {
+        console.error(`[Scheduler] Error activating scheduled auction ${auctionId}:`, err);
+      }
+    }, safeDelay);
+
+    scheduledStartTimers.set(auctionId, timerId);
+  }
+
+  function cancelScheduledStart(auctionId) {
+    if (scheduledStartTimers.has(auctionId)) {
+      clearTimeout(scheduledStartTimers.get(auctionId));
+      scheduledStartTimers.delete(auctionId);
+    }
+  }
+
+  function scheduleEscrowRelease(auctionId, autoReleaseAt, callback) {
+    return scheduleAuction(`escrow-${auctionId}`, autoReleaseAt, () => callback(auctionId));
+  }
+
+  function cancelEscrowRelease(auctionId) {
+    return cancelAuction(`escrow-${auctionId}`);
+  }
+
   module.exports = {
     scheduleAuction,
     cancelAuction,
+    scheduleStart,
+    cancelScheduledStart,
+    scheduleEscrowRelease,
+    cancelEscrowRelease,
     getActiveTimerCount,
   };

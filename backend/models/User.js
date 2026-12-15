@@ -17,12 +17,26 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['user', 'admin'],// User role can be either 'user' or 'admin'
+    enum: ['user', 'buyer', 'seller'],
     required: true,
     default: 'user',
   },
   avatar: {
     type: String,
+    default: null,
+  },
+  unpaidPenalty: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  nonShipmentStrikes: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  sellingSuspendedUntil: {
+    type: Date,
     default: null,
   },
   createdAt: {

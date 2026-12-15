@@ -30,7 +30,7 @@ const platformSettingsSchema = new mongoose.Schema({
   entryFeeCommissionPct: {
     type: Number,
     required: true,
-    default: 20,
+    default: 0,
     min: 0,
     max: 100
   },
@@ -56,6 +56,37 @@ const platformSettingsSchema = new mongoose.Schema({
     type: Number,
     required: true,
     default: 100,
+    min: 1
+  },
+  nonShipmentPenaltyPct: {
+    type: Number,
+    required: true,
+    default: 5,
+    min: 0,
+    max: 100
+  },
+  minNonShipmentPenalty: {
+    type: Number,
+    required: true,
+    default: 100,
+    min: 0
+  },
+  maxNonShipmentPenalty: {
+    type: Number,
+    required: true,
+    default: 2500,
+    min: 0
+  },
+  maxNonShipmentStrikes: {
+    type: Number,
+    required: true,
+    default: 3,
+    min: 1
+  },
+  strikeCooldownDays: {
+    type: Number,
+    required: true,
+    default: 14,
     min: 1
   },
   featureFlags: {

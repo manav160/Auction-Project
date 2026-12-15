@@ -8,8 +8,10 @@ const enrichAuction = async (auction, userId) => {
   if (!auction) return null;
   const auctionObj = auction.toObject ? auction.toObject() : { ...auction };
   const sellerId = auction.sellerId?._id || auction.sellerId;
+  const winnerId = auction.winnerId?._id || auction.winnerId;
 
   auctionObj.isOwner = Boolean(userId && sellerId && sellerId.toString() === userId.toString());
+  auctionObj.isWinner = Boolean(userId && winnerId && winnerId.toString() === userId.toString());
   auctionObj.minAllowedBid = (auction.currentHighestBid || auction.startingPrice || 0) + 100;
   auctionObj.isParticipated = false;
   auctionObj.isWatchlisted = false;
@@ -55,7 +57,9 @@ const enrichAuctions = async (auctions, userId) => {
 
   return list.map((auction) => {
     const sellerId = auction.sellerId?._id || auction.sellerId;
+    const winnerId = auction.winnerId?._id || auction.winnerId;
     auction.isOwner = Boolean(userId && sellerId && sellerId.toString() === userId.toString());
+    auction.isWinner = Boolean(userId && winnerId && winnerId.toString() === userId.toString());
     auction.minAllowedBid = (auction.currentHighestBid || auction.startingPrice || 0) + 100;
     auction.isParticipated = participatedSet.has(auction._id.toString());
     auction.isWatchlisted = watchlistedSet.has(auction._id.toString());

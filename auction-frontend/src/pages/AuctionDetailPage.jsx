@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { Sparkles, Heart, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Sparkles, Heart, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { SOCKET_URL, getImageUrl } from '../utils/config';
@@ -13,13 +13,14 @@ import AuctionStatusBanner from '../components/AuctionStatusBanner';
 import AuctionInfoGrid from '../components/AuctionInfoGrid';
 import AuctionBiddingControls from '../components/AuctionBiddingControls';
 import SellerManagementPanel from '../components/SellerManagementPanel';
+import EscrowProtectionCard from '../components/EscrowProtectionCard';
 import BidHistory from '../components/BidHistory';
 import ParticipantsList from '../components/ParticipantsList';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 const AuctionDetailPage = () => {
   const { id } = useParams();
-  const { isBuyer } = useAuth();
+  const { isBuyer, refreshWallet } = useAuth();
   const { showConfirm, ConfirmDialog } = useConfirm();
 
   const [auction, setAuction] = useState(null);
@@ -95,6 +96,11 @@ const AuctionDetailPage = () => {
 
   // Use custom countdown hook
   const { timeLeft, isUrgent } = useCountdown(auction?.endDate, auction?.status, fetchAuction);
+  const { timeLeft: startsIn } = useCountdown(
+    auction?.startDate,
+    auction?.status === 'SCHEDULED' ? 'ACTIVE' : 'COMPLETED',
+    fetchAuction
+  );
 
   // Initial data loading & socket setup
   useEffect(() => {
@@ -138,6 +144,13 @@ const AuctionDetailPage = () => {
       } : prev);
     });
 
+    socket.on('auctionStarted', (data) => {
+      if (data?.auctionId === id) {
+        setAuction(prev => prev ? { ...prev, status: 'ACTIVE' } : prev);
+        fetchAuction();
+      }
+    });
+
     return () => {
       socket.emit('leaveAuction', id);
       socket.disconnect();
@@ -177,14 +190,14 @@ const AuctionDetailPage = () => {
       }
       const confirmed = await showConfirm({
         title: 'Unjoin Auction',
-        message: 'Are you sure you want to unjoin this auction? Your entry fee will be refunded.',
+        message: 'Are you sure you want to unjoin this auction? 100% of your refundable entry deposit will be returned to your wallet.',
         confirmText: 'Unjoin',
         confirmVariant: 'warning'
       });
       if (!confirmed) return;
     } else {
       const entryFeeMsg = auction.entryFee > 0 
-        ? `Joining requires an entry fee of ${formatCurrency(auction.entryFee)}. Proceed?` 
+        ? `Joining requires a refundable entry deposit of ${formatCurrency(auction.entryFee)}. 100% of the deposit is refunded when the auction ends. Proceed?` 
         : 'Are you sure you want to join this auction?';
       const confirmed = await showConfirm({
         title: 'Join Auction',
@@ -209,7 +222,7 @@ const AuctionDetailPage = () => {
         await api.delete(`/join/${id}`);
         fetchAuction();
         fetchParticipants();
-        triggerSuccess('You unjoined the auction. Entry fee refunded.');
+        triggerSuccess('You unjoined the auction. Entry deposit refunded.');
       } else {
         const res = await api.post(`/join`, { auctionId: id });
         fetchAuction();
@@ -277,6 +290,52 @@ const AuctionDetailPage = () => {
       fetchBidHistory();
     } catch (err) {
       setError(err.response?.data?.message || 'Buy Now purchase failed');
+    }
+  };
+
+  const handleMarkShipped = async (trackingInfo) => {
+    try {
+      await api.post(`/auctions/${id}/ship`, { trackingInfo });
+      triggerSuccess('Order marked as shipped! 7-day auto-release countdown started.');
+      fetchAuction();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to mark order as shipped');
+    }
+  };
+
+  const handleConfirmDelivery = async () => {
+    const confirmed = await showConfirm({
+      title: 'Confirm Delivery & Release Payment',
+      message: `Confirm you received the item? This will immediately release ${formatCurrency(auction?.fulfillment?.escrowAmount || 0)} from escrow to the seller.`,
+      confirmText: 'Confirm Delivery',
+      confirmVariant: 'success'
+    });
+    if (!confirmed) return;
+    try {
+      await api.post(`/auctions/${id}/confirm-delivery`);
+      triggerSuccess('Delivery confirmed and escrow released to seller!');
+      fetchAuction();
+      refreshWallet();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to confirm delivery');
+    }
+  };
+
+  const handleClaimRefund = async () => {
+    const confirmed = await showConfirm({
+      title: 'Claim 100% Unshipped Refund',
+      message: `The seller missed the shipping deadline. Claim a 100% refund of ${formatCurrency(auction?.fulfillment?.grossAmount || auction?.currentHighestBid || 0)}?`,
+      confirmText: 'Claim 100% Refund',
+      confirmVariant: 'warning'
+    });
+    if (!confirmed) return;
+    try {
+      await api.post(`/auctions/${id}/claim-unshipped-refund`);
+      triggerSuccess('100% refund credited to your wallet!');
+      fetchAuction();
+      refreshWallet();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to claim refund');
     }
   };
 
@@ -442,6 +501,25 @@ const AuctionDetailPage = () => {
               winnerName={winnerName}
             />
 
+            {auction.status === 'SCHEDULED' && (
+              <div
+                style={{
+                  padding: '14px 18px',
+                  marginBottom: '18px',
+                  borderRadius: '10px',
+                  background: 'rgba(99, 102, 241, 0.14)',
+                  border: '1px solid rgba(99, 102, 241, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  fontWeight: 600
+                }}
+              >
+                <Clock size={18} style={{ color: '#818cf8' }} />
+                <span>Starts in {startsIn || 'soon'} — Joining and bidding open automatically when the auction goes live.</span>
+              </div>
+            )}
+
             {/* Description Box */}
             {auction.description && (
               <div className="auction-description-box">
@@ -477,9 +555,18 @@ const AuctionDetailPage = () => {
             <SellerManagementPanel
               isOwner={auction.isOwner}
               isLive={isLive}
+              hasBids={(auction.bids?.length || 0) > 0 || bidHistory.length > 0}
               extendDays={extendDays}
               setExtendDays={setExtendDays}
               onExtend={handleExtend}
+            />
+
+            {/* Post-Auction Escrow & Delivery Protection */}
+            <EscrowProtectionCard
+              auction={auction}
+              onMarkShipped={handleMarkShipped}
+              onConfirmDelivery={handleConfirmDelivery}
+              onClaimRefund={handleClaimRefund}
             />
           </article>
         </div>

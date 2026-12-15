@@ -17,7 +17,7 @@ class ReconciliationService {
 
         const entries = await LedgerEntry.find({ walletId: wallet._id });
 
-        let available = 15000;
+        let available = 0;
         let locked = 0;
 
         for (const entry of entries) {

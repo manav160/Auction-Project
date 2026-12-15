@@ -32,9 +32,9 @@ export const LISTING_TIERS = [
 ];
 
 export const ENTRY_FEE_OPTIONS = [
-  { value: '', label: 'Any Entry Fee' },
+  { value: '', label: 'Any Entry Deposit' },
   { value: 'FREE', label: 'Free Entry' },
-  { value: 'PAID', label: 'Paid Entry Only' }
+  { value: 'PAID', label: 'Deposit Required' }
 ];
 
 export const STATUS_META = {
@@ -48,7 +48,8 @@ export const STATUS_META = {
 };
 
 export const STATUS_GROUPS = [
-  { key: 'SCHEDULED',          label: 'Scheduled Auctions', emptyMsg: 'No scheduled auctions.' },
+  { key: 'DRAFT',              label: 'Draft Auctions',       emptyMsg: null },
+  { key: 'SCHEDULED',          label: 'Scheduled Auctions',   emptyMsg: 'No scheduled auctions.' },
   { key: 'ACTIVE',             label: 'Live Auctions',      emptyMsg: 'No live auctions.', isLive: true },
   { key: 'PENDING_RESOLUTION', label: 'Resolving Settlement', emptyMsg: null },
   { key: 'COMPLETED',          label: 'Completed Auctions', emptyMsg: null },

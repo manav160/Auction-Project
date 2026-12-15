@@ -11,7 +11,7 @@ const walletSchema = new mongoose.Schema({
     type: Number,
     required: true,
     min: 0,
-    default: 15000 // Match initial simulation balance
+    default: 0
   },
   lockedBalance: {
     type: Number,

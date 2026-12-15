@@ -31,6 +31,11 @@ const extendAuction = async (req, res) => {
       if (auction.status !== 'ACTIVE') {
         throw new Error('Cannot extend an inactive auction');
       }
+      if ((auction.bids?.length || 0) > 0) {
+        const err = new Error('Cannot extend an auction after bids have been placed.');
+        err.statusCode = 400;
+        throw err;
+      }
 
       const currentExtended = auction.extendedDays || 0;
       if (currentExtended + days > 7) {
@@ -53,7 +58,13 @@ const extendAuction = async (req, res) => {
       newEndDate.setDate(newEndDate.getDate() + days);
 
       const updated = await Auction.findOneAndUpdate(
-        { _id: auction._id, status: 'ACTIVE', extendedDays: { $lte: 7 - days } },
+        {
+          _id: auction._id,
+          sellerId: userId,
+          status: 'ACTIVE',
+          extendedDays: { $lte: 7 - days },
+          $or: [{ bids: { $size: 0 } }, { bids: { $exists: false } }]
+        },
         {
           $inc: { extendedDays: days, totalExtensionFeePaid: totalFee },
           $set: { endDate: newEndDate, lastExtensionDate: new Date() },
@@ -62,7 +73,11 @@ const extendAuction = async (req, res) => {
         { session, returnDocument: 'after' }
       );
 
-      if (!updated) throw new Error('Extension limit exceeded (7 days maximum) or auction is no longer active.');
+      if (!updated) {
+        const err = new Error('Cannot extend auction — bids may have been placed concurrently, extension limit exceeded (7 days maximum), or auction is no longer active.');
+        err.statusCode = 400;
+        throw err;
+      }
       return updated;
     });
 

@@ -1,16 +1,19 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const WalletService = require('../services/walletService');
 const { cloudinary } = require('../middleware/uploadMiddleware');
 
 const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
-const formatUserResponse = (user) => ({
+const formatUserResponse = (user, wallet = null) => ({
   _id: user.id || user._id,
   name: user.name,
   email: user.email,
   role: user.role,
   avatar: user.avatar,
+  availableBalance: wallet ? wallet.availableBalance : 0,
+  lockedBalance: wallet ? wallet.lockedBalance : 0,
   token: generateToken(user._id || user.id),
 });
 
@@ -42,7 +45,8 @@ const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const user = await User.create({ name, email, password: hashedPassword, role: 'user' });
-    res.status(201).json(formatUserResponse(user));
+    const wallet = await WalletService.getWalletByUserId(user._id);
+    res.status(201).json(formatUserResponse(user, wallet));
   } catch (error) {
     if (error.code === 11000) {
       return res.status(400).json({ message: 'User with this email already exists' });
@@ -60,7 +64,8 @@ const loginUser = async (req, res) => {
     const user = await User.findOne({ email }).select('+password');
 
     if (user && (await bcrypt.compare(password, user.password))) {
-      return res.json(formatUserResponse(user));
+      const wallet = await WalletService.getWalletByUserId(user._id);
+      return res.json(formatUserResponse(user, wallet));
     }
 
     res.status(400).json({ message: 'Invalid credentials' });
@@ -73,7 +78,25 @@ const loginUser = async (req, res) => {
 // @desc    Get user data
 // @route   GET /api/auth/me
 const getMe = async (req, res) => {
-  res.status(200).json(req.user);
+  try {
+    const [wallet, pendingEscrowBalance] = await Promise.all([
+      WalletService.getWalletByUserId(req.user.id),
+      WalletService.getPendingEscrowBalance(req.user.id)
+    ]);
+    const userObj = req.user.toObject ? req.user.toObject() : { ...req.user };
+    res.status(200).json({
+      ...userObj,
+      availableBalance: wallet.availableBalance,
+      lockedBalance: wallet.lockedBalance,
+      pendingEscrowBalance,
+      unpaidPenalty: userObj.unpaidPenalty || 0,
+      nonShipmentStrikes: userObj.nonShipmentStrikes || 0,
+      sellingSuspendedUntil: userObj.sellingSuspendedUntil || null
+    });
+  } catch (error) {
+    console.error('Get Me Error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
 };
 
 // @desc    Upload profile photo

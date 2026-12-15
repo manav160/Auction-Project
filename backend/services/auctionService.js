@@ -1,7 +1,7 @@
 const Auction = require('../models/Auction');
 const Participation = require('../models/Participation');
 const Transaction = require('../models/Transaction');
-const { scheduleAuction, cancelAuction } = require('../utils/queue');
+const { scheduleAuction, cancelAuction, scheduleStart, cancelScheduledStart } = require('../utils/queue');
 const { withTransaction } = require('../utils/transaction');
 const WalletService = require('./walletService');
 const PlatformSettingsService = require('./platformSettingsService');
@@ -52,6 +52,23 @@ class AuctionService {
     }
   }
 
+  static async refundAllParticipationDeposits(auctionId, reason, session) {
+    const participations = await Participation.find({ auctionId }).session(session);
+    for (const participation of participations) {
+      if (participation.entryFeePaid > 0) {
+        await WalletService.refundEntryFee(
+          {
+            buyerId: participation.userId,
+            entryFeePaid: participation.entryFeePaid,
+            auctionId,
+            reason
+          },
+          session
+        );
+      }
+    }
+  }
+
   static async finalizeAuction(auctionId) {
     const settings = await PlatformSettingsService.getSettings();
 
@@ -68,26 +85,38 @@ class AuctionService {
           : settings.standardCommissionPct
       );
 
-      const platformShare = settings.entryFeeCommissionPct || 20;
-      const entryFeeEscrow = Math.round(
-        (auction.totalEntryFeesCollected || 0) * (100 - platformShare) / 100
-      );
-
-      await WalletService.payoutSellerOnFinalization(
+      const payoutDetails = await WalletService.payoutSellerOnFinalization(
         {
           winnerId: auction.winnerId,
           sellerId: auction.sellerId,
           winningBid: auction.currentHighestBid,
           finalValueCommissionPct: commission,
-          totalEntryFeeEscrow: entryFeeEscrow,
           auctionId: auction._id
         },
         session
       );
 
+      await this.refundAllParticipationDeposits(
+        auction._id,
+        status === 'COMPLETED' ? 'Auction completed' : 'Auction ended unsold',
+        session
+      );
+
+      const updateFields = { status };
+      if (status === 'COMPLETED' && payoutDetails) {
+        updateFields.fulfillment = {
+          status: 'AWAITING_SHIPMENT',
+          grossAmount: payoutDetails.grossAmount,
+          commissionAmount: payoutDetails.commissionAmount,
+          escrowAmount: payoutDetails.escrowAmount,
+          penaltyCharged: 0,
+          shipBy: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+        };
+      }
+
       const finalizedAuction = await Auction.findOneAndUpdate(
         { _id: auctionId, status: 'PENDING_RESOLUTION' },
-        { status },
+        { $set: updateFields },
         { session, returnDocument: 'after' }
       );
 
@@ -110,8 +139,8 @@ class AuctionService {
       if (!auction || auction.status !== 'ACTIVE') throw new Error('Auction is no longer available');
       if (!auction.buyNowPrice) throw new Error('Buy Now is not available');
       if (auction.sellerId.toString() === buyerId.toString()) throw new Error('You cannot buy your own auction');
-      if (auction.currentHighestBid >= auction.buyNowPrice * 0.8) {
-        throw new Error('Buy Now is disabled because the current bid is too high');
+      if (auction.currentHighestBid >= auction.buyNowPrice * 0.7) {
+        throw new Error('Buy Now is disabled because bidding has reached 70% of the Buy Now price.');
       }
 
       const existingTransaction = await Transaction.findOne({ idempotencyKey: key }).session(session);
@@ -125,7 +154,7 @@ class AuctionService {
           buyNowPurchased: false,
           buyNowPrice: { $gt: 0 },
           sellerId: { $ne: buyerId },
-          currentHighestBid: { $lt: auction.buyNowPrice * 0.8 }
+          currentHighestBid: { $lt: auction.buyNowPrice * 0.7 }
         },
         {
           status: 'COMPLETED',
@@ -168,21 +197,38 @@ class AuctionService {
           : settings.standardCommissionPct
       );
 
-      const platformShare = settings.entryFeeCommissionPct || 20;
-      const entryFeeEscrow = Math.round(
-        (previousAuction.totalEntryFeesCollected || 0) * (100 - platformShare) / 100
-      );
-
-      await WalletService.processBuyNowPayment(
+      const buyNowPayout = await WalletService.processBuyNowPayment(
         {
           buyerId,
           sellerId: previousAuction.sellerId,
           buyNowPrice: previousAuction.buyNowPrice,
           finalValueCommissionPct: commission,
-          totalEntryFeeEscrow: entryFeeEscrow,
           auctionId: previousAuction._id,
           idempotencyKey: key
         },
+        session
+      );
+
+      await Auction.findOneAndUpdate(
+        { _id: auctionId },
+        {
+          $set: {
+            fulfillment: {
+              status: 'AWAITING_SHIPMENT',
+              grossAmount: buyNowPayout.grossAmount,
+              commissionAmount: buyNowPayout.commissionAmount,
+              escrowAmount: buyNowPayout.escrowAmount,
+              penaltyCharged: 0,
+              shipBy: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+            }
+          }
+        },
+        { session }
+      );
+
+      await this.refundAllParticipationDeposits(
+        previousAuction._id,
+        'Auction settled via Buy Now',
         session
       );
 
@@ -206,51 +252,74 @@ class AuctionService {
   }
 
   static async cancelAuctionWithRefunds(auctionId, cancelledByUserId) {
-    const settings = await PlatformSettingsService.getSettings();
-
     const updatedAuction = await withTransaction(async (session) => {
+      const existing = await Auction.findById(auctionId).session(session);
+      if (!existing || ['COMPLETED', 'CANCELED', 'UNSOLD'].includes(existing.status)) {
+        const err = new Error('Auction not found or already closed');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      if ((existing.bids || []).length > 0) {
+        const err = new Error('Cannot cancel an auction after bids have been placed.');
+        err.statusCode = 400;
+        throw err;
+      }
+
       const auction = await Auction.findOneAndUpdate(
-        { _id: auctionId, status: { $nin: ['COMPLETED', 'CANCELED', 'UNSOLD'] } },
+        {
+          _id: auctionId,
+          status: { $nin: ['COMPLETED', 'CANCELED', 'UNSOLD'] },
+          $or: [{ bids: { $size: 0 } }, { bids: { $exists: false } }]
+        },
         { status: 'CANCELED' },
         { session, returnDocument: 'before' }
       );
 
-      if (!auction) throw new Error('Auction not found or already closed');
-
-      if (auction.winnerId) {
-        await WalletService.unlockFunds(
-          {
-            userId: auction.winnerId,
-            amount: auction.currentHighestBid,
-            referenceType: 'REFUND',
-            referenceId: auctionId,
-            idempotencyKey: `cancel-refund-${auction._id}-${auction.winnerId}-${auction.currentHighestBid}`,
-            description: 'Bid refunded because auction was canceled'
-          },
-          session
-        );
+      if (!auction) {
+        const err = new Error('Cannot cancel an auction after bids have been placed.');
+        err.statusCode = 400;
+        throw err;
       }
 
-      const participations = await Participation.find({ auctionId }).session(session);
-      for (const participation of participations) {
-        if (participation.entryFeePaid > 0) {
-          await WalletService.refundEntryFee(
-            {
-              buyerId: participation.userId,
-              entryFeePaid: participation.entryFeePaid,
-              platformSharePct: settings.entryFeeCommissionPct || 20,
-              auctionId,
-              reason: 'Auction canceled'
-            },
-            session
-          );
-        }
-      }
+      await this.refundAllParticipationDeposits(auctionId, 'Auction canceled', session);
 
       return await Auction.findById(auctionId).session(session);
     });
 
     this.cancelScheduledEnd(auctionId);
+    this.cancelScheduledStart(auctionId);
+    return updatedAuction;
+  }
+
+  static async scheduleAuctionStart(auction) {
+    scheduleStart(auction._id.toString(), auction.startDate, async (auctionId) => {
+      await this.activateScheduledAuction(auctionId);
+    });
+  }
+
+  static async activateScheduledAuction(auctionId) {
+    const updatedAuction = await Auction.findOneAndUpdate(
+      { _id: auctionId, status: 'SCHEDULED' },
+      { $set: { status: 'ACTIVE' } },
+      { returnDocument: 'after' }
+    );
+
+    if (!updatedAuction) return null;
+
+    await this.scheduleAuctionEnd(updatedAuction);
+
+    try {
+      socket.getIo().emit('auctionStarted', {
+        auctionId: updatedAuction._id,
+        status: 'ACTIVE',
+        startDate: updatedAuction.startDate,
+        endDate: updatedAuction.endDate
+      });
+    } catch (err) {
+      // Socket may be offline during background tasks or tests
+    }
+
     return updatedAuction;
   }
 
@@ -262,6 +331,7 @@ class AuctionService {
     );
 
     if (!auction) return null;
+    this.cancelScheduledStart(auctionId);
     await this.scheduleAuctionEnd(auction);
     return auction;
   }
@@ -270,12 +340,24 @@ class AuctionService {
     cancelAuction(auctionId.toString());
   }
 
+  static cancelScheduledStart(auctionId) {
+    cancelScheduledStart(auctionId.toString());
+  }
+
   static async recoverActiveAuctions() {
     const auctions = await Auction.find({ status: 'ACTIVE' });
     for (const auction of auctions) {
       await this.scheduleAuctionEnd(auction);
     }
     console.log(`Recovered ${auctions.length} active auction(s)`);
+  }
+
+  static async recoverScheduledAuctions() {
+    const auctions = await Auction.find({ status: 'SCHEDULED' });
+    for (const auction of auctions) {
+      await this.scheduleAuctionStart(auction);
+    }
+    console.log(`Recovered ${auctions.length} scheduled auction(s)`);
   }
 }
 
