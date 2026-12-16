@@ -48,13 +48,13 @@ const AuthPage = () => {
       <div className="auth-card" ref={cardRef}>
         <div className="auth-banner">
           <div className="auth-logo-badge">
-            <Gavel size={32} style={{ color: 'var(--accent-primary)' }} />
+            <Gavel size={24} style={{ color: 'var(--accent-primary)' }} />
           </div>
-          <h2>{isRegister ? 'Create Account' : 'Welcome Back'}</h2>
+          <h2>{isRegister ? 'Create your BIDX account' : 'Sign in to BIDX'}</h2>
           <p>
             {isRegister 
-              ? 'Create your account to start bidding and listing auctions.' 
-              : 'Sign in to access live auctions and bidding dashboard.'
+              ? 'Create an account to bid, list items, and manage your escrow wallet.' 
+              : 'Access live auctions, active bids, and your escrow wallet.'
             }
           </p>
         </div>

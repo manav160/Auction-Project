@@ -346,10 +346,27 @@ class AuctionService {
 
   static async recoverActiveAuctions() {
     const auctions = await Auction.find({ status: 'ACTIVE' });
+    const now = Date.now();
+    let recovered = 0;
+    let resolvedOverdue = 0;
+
     for (const auction of auctions) {
-      await this.scheduleAuctionEnd(auction);
+      if (new Date(auction.endDate).getTime() <= now) {
+        try {
+          const resolved = await this.transitionToPendingResolution(auction._id);
+          if (resolved) {
+            await this.finalizeAuction(auction._id);
+            resolvedOverdue++;
+          }
+        } catch (err) {
+          console.error(`[Recovery] Error finalizing overdue auction ${auction._id}:`, err.message);
+        }
+      } else {
+        await this.scheduleAuctionEnd(auction);
+        recovered++;
+      }
     }
-    console.log(`Recovered ${auctions.length} active auction(s)`);
+    console.log(`Recovered ${recovered} active auction(s), resolved ${resolvedOverdue} overdue auction(s)`);
   }
 
   static async recoverScheduledAuctions() {

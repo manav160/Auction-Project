@@ -3,7 +3,6 @@ import { SlidersHorizontal, PackageSearch } from 'lucide-react';
 import api from '../services/api';
 import AuctionCard from '../components/AuctionCard';
 import CustomSelect from '../components/CustomSelect';
-import MarketplaceHero from '../components/MarketplaceHero';
 import AuctionFilterSidebar from '../components/AuctionFilterSidebar';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { SORT_OPTIONS } from '../utils/constants';
@@ -151,8 +150,35 @@ const HomePage = () => {
 
   return (
     <div className="page-shell marketplace-shell">
-      {/* Hero Banner Section */}
-      <MarketplaceHero />
+      {/* Compact Single-Row Marketplace Header */}
+      <div className="marketplace-header-bar">
+        <div>
+          <h1 className="marketplace-title">Live Auctions</h1>
+          <p className="marketplace-subtitle">Escrow-protected real-time bidding</p>
+        </div>
+
+        <div className="marketplace-header-actions">
+          <span className="tabular-nums" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            {pagination.total} {pagination.total === 1 ? 'listing' : 'listings'}
+          </span>
+          <div className="results-sort-bar">
+            <span className="sort-label">Sort:</span>
+            <CustomSelect
+              options={SORT_OPTIONS}
+              value={sort}
+              onChange={(val) => {
+                setSort(val);
+                if (isFilterApplied) {
+                  loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
+                } else {
+                  loadAuctions({ sort: val }, page);
+                }
+              }}
+              className="sort-dropdown"
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="marketplace-layout">
         {/* Mobile Filter Drawer Toggle Button */}
@@ -225,14 +251,28 @@ const HomePage = () => {
             <LoadingSpinner message="Loading active auctions..." />
           ) : auctions.length === 0 ? (
             <div className="empty-results-box">
-              <PackageSearch size={48} className="empty-icon-svg" />
-              <h3>No auctions found</h3>
-              <p>Try adjusting your search criteria or resetting filters.</p>
-              {isAnyFilterActive && (
-                <button type="button" className="btn-secondary-action clear-empty-btn" onClick={clearFilters}>
-                  Clear Filters
+              <PackageSearch size={40} className="empty-icon-svg" />
+              <h3>No auctions match your filters</h3>
+              <p>Try viewing all past and live auctions, or reset your active filters.</p>
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  className="btn-primary-action"
+                  onClick={() => {
+                    setStatus('all');
+                    setIsFilterApplied(true);
+                    setPage(1);
+                    loadAuctions({ status: 'all', sort }, 1);
+                  }}
+                >
+                  View All Past &amp; Live Auctions
                 </button>
-              )}
+                {isAnyFilterActive && (
+                  <button type="button" className="btn-secondary-action clear-empty-btn" onClick={clearFilters}>
+                    Reset All Filters
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>

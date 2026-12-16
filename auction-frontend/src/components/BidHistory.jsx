@@ -18,11 +18,20 @@ const commonScaleOptions = {
   maintainAspectRatio: false,
   plugins: {
     legend: { display: false },
-    tooltip: { callbacks: { label: (ctx) => ` ₹${ctx.raw?.toLocaleString()}` } }
+    tooltip: {
+      backgroundColor: '#0f172a',
+      titleColor: '#f8fafc',
+      bodyColor: '#e2e8f0',
+      borderColor: 'rgba(148, 163, 184, 0.25)',
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 8,
+      callbacks: { label: (ctx) => ` ₹${ctx.raw?.toLocaleString('en-IN')}` }
+    }
   },
   scales: {
-    x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
-    y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => `₹${v.toLocaleString()}` } }
+    x: { grid: { color: 'rgba(148, 163, 184, 0.12)' }, ticks: { color: '#64748b', font: { size: 11, family: 'JetBrains Mono, monospace' } } },
+    y: { grid: { color: 'rgba(148, 163, 184, 0.12)' }, ticks: { color: '#64748b', font: { size: 11, family: 'JetBrains Mono, monospace' }, callback: (v) => `₹${v.toLocaleString('en-IN')}` } }
   }
 };
 
