@@ -23,7 +23,7 @@ const AppShell = () => {
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('theme') || 'dark';
+    return localStorage.getItem('theme') || 'light';
   });
 
   useEffect(() => {
@@ -40,22 +40,6 @@ const AppShell = () => {
     setTheme((prevTheme) => (prevTheme === 'dark' ? 'light' : 'dark'));
   };
 
-  useEffect(() => {
-    const handleGlobalClick = (e) => {
-      const ripple = document.createElement('div');
-      ripple.className = 'click-ripple';
-      ripple.style.left = `${e.clientX}px`;
-      ripple.style.top = `${e.clientY}px`;
-      document.body.appendChild(ripple);
-      setTimeout(() => {
-        ripple.remove();
-      }, 600);
-    };
-
-    window.addEventListener('click', handleGlobalClick);
-    return () => window.removeEventListener('click', handleGlobalClick);
-  }, []);
-
   const handleLogout = () => {
     logout();
     navigate('/auth');
@@ -63,12 +47,13 @@ const AppShell = () => {
 
   const userInitial = userName ? userName.charAt(0).toUpperCase() : 'U';
   const avatarSrc = getImageUrl(userAvatar);
+  const isAuthPage = location.pathname === '/auth';
 
   return (
     <div className="App">
       <header className="app-header">
         <div className="header-left">
-          {authenticated && (
+          {authenticated && !isAuthPage && (
             <button
               type="button"
               className="mobile-menu-toggle"
@@ -80,34 +65,25 @@ const AppShell = () => {
           )}
 
           <Link to="/" className="brand" title="BIDX Marketplace">
-            <svg className="bidx-logo-mark" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect width="30" height="30" rx="9" fill="url(#bidx-bg)" fillOpacity="0.12" />
-              <rect x="0.5" y="0.5" width="29" height="29" rx="8.5" stroke="url(#bidx-border)" strokeOpacity="0.3" />
-              <path d="M8 22L22 8" stroke="url(#bidx-accent-grad)" strokeWidth="3.5" strokeLinecap="round" />
-              <path d="M22 22L15.5 15.5" stroke="var(--text-primary)" strokeWidth="3.5" strokeLinecap="round" />
-              <path d="M8 8L12.5 12.5" stroke="var(--text-primary)" strokeWidth="3.5" strokeLinecap="round" />
-              <defs>
-                <linearGradient id="bidx-accent-grad" x1="8" y1="22" x2="22" y2="8" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#6366f1" />
-                  <stop offset="1" stopColor="#818cf8" />
-                </linearGradient>
-                <linearGradient id="bidx-bg" x1="0" y1="0" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#6366f1" />
-                  <stop offset="1" stopColor="#4f46e5" />
-                </linearGradient>
-                <linearGradient id="bidx-border" x1="0" y1="0" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#6366f1" />
-                  <stop offset="1" stopColor="#a5b4fc" />
-                </linearGradient>
-              </defs>
+            <svg className="bidx-logo-mark" width="28" height="28" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="0.5" y="0.5" width="29" height="29" rx="7.5" fill="var(--bg-card-hover)" stroke="var(--border-color)" />
+              <path d="M8 22L22 8" stroke="var(--accent-primary)" strokeWidth="3" strokeLinecap="round" />
+              <path d="M22 22L15.5 15.5" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" />
+              <path d="M8 8L12.5 12.5" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" />
             </svg>
             <span className="brand-wordmark">
               <span className="brand-bid">BID</span><span className="brand-x">X</span>
             </span>
           </Link>
+
+          {isAuthPage && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+              • IDENTITY &amp; ACCESS GATEWAY
+            </span>
+          )}
         </div>
 
-        {authenticated && (
+        {authenticated && !isAuthPage && (
           <nav className="site-nav desktop-only-nav">
             <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Auctions
@@ -125,16 +101,15 @@ const AppShell = () => {
         )}
 
         <div className="nav-user-actions">
-          {authenticated ? (
+          {!isAuthPage && (authenticated ? (
             <>
               <Link
                 to="/profile"
-                className="user-profile-badge"
+                className="wallet-pill-badge"
                 title="Manage Wallet & Profile"
-                style={{ gap: '6px', padding: '6px 12px' }}
               >
-                <Wallet size={15} style={{ color: '#10b981' }} />
-                <span style={{ fontWeight: 700, color: '#10b981', fontSize: '0.88rem' }}>
+                <Wallet size={15} strokeWidth={1.75} />
+                <span className="wallet-balance-text">
                   {formatCurrency(availableBalance)}
                 </span>
               </Link>
@@ -145,7 +120,7 @@ const AppShell = () => {
                     <img 
                       src={avatarSrc} 
                       alt={userName} 
-                      style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} 
+                      style={{ width: '100%', height: '100%', borderRadius: '6px', objectFit: 'cover' }} 
                     />
                   ) : (
                     userInitial
@@ -162,23 +137,27 @@ const AppShell = () => {
             </>
           ) : (
             <Link to="/auth" className="nav-link active">Sign In</Link>
-          )}
+          ))}
 
-          <button 
+          <button
             type="button"
-            className="theme-toggle-btn"
+            className="theme-segmented-toggle"
             onClick={toggleTheme}
             title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={16} className="theme-toggle-icon" /> : <Moon size={16} className="theme-toggle-icon" />}
-            <span className="theme-toggle-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            <span className={`theme-seg-option ${theme === 'light' ? 'active' : ''}`}>
+              <Sun size={14} strokeWidth={2} />
+            </span>
+            <span className={`theme-seg-option ${theme === 'dark' ? 'active' : ''}`}>
+              <Moon size={14} strokeWidth={2} />
+            </span>
           </button>
         </div>
       </header>
 
       {/* Mobile Drawer Overlay */}
-      {authenticated && mobileMenuOpen && (
+      {authenticated && !isAuthPage && mobileMenuOpen && (
         <div className="mobile-drawer-overlay" onClick={() => setMobileMenuOpen(false)}>
           <div className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-drawer-header">

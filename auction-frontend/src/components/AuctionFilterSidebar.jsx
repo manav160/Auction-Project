@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Search, SlidersHorizontal, RotateCcw, Zap, X } from 'lucide-react';
+import { Search, SlidersHorizontal, RotateCcw, X } from 'lucide-react';
 import CustomSelect from './CustomSelect';
 import { CATEGORIES, CONDITIONS, LISTING_TIERS, ENTRY_FEE_OPTIONS } from '../utils/constants';
 
@@ -157,15 +157,26 @@ const AuctionFilterSidebar = ({
         </div>
 
         {/* Buy Now Checkbox */}
-        <div className="form-group checkbox-group">
-          <input
-            type="checkbox"
-            id="buyNowCheck"
-            checked={hasBuyNow}
-            onChange={(e) => setHasBuyNow(e.target.checked)}
-          />
-          <label htmlFor="buyNowCheck" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Zap size={14} style={{ color: '#8b5cf6' }} /> Has Buy Now Price
+        <div className="form-group">
+          <label
+            htmlFor="buyNowCheck"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              fontSize: '0.88rem',
+              fontWeight: 500,
+              color: 'var(--text-secondary)'
+            }}
+          >
+            <input
+              type="checkbox"
+              id="buyNowCheck"
+              checked={hasBuyNow}
+              onChange={(e) => setHasBuyNow(e.target.checked)}
+            />
+            <span>Has Buy Now Price</span>
           </label>
         </div>
 

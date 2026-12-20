@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Zap, Clock, Heart, ArrowRight } from 'lucide-react';
+import { Sparkles, Clock, Heart, ArrowRight } from 'lucide-react';
 import { STATUS_META, normalizeAuctionStatus } from '../utils/constants';
 import { formatCurrency, formatTimeLeft } from '../utils/formatters';
 import { getImageUrl } from '../utils/config';
@@ -71,62 +71,60 @@ const AuctionCard = ({ auction, onExtend, onToggleWatchlist }) => {
         </div>
 
         <div className="card-content-body">
+          {/* Eyebrow: Category & Condition */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
+            <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              {auction.category || 'General'}{auction.condition ? ` · ${auction.condition.replace('_', ' ')}` : ''}
+            </span>
+            {auction.isParticipated && (
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--color-success)' }}>Joined</span>
+            )}
+          </div>
+
           <div className="card-title-row">
             <h3 className="card-item-title">
-              {isPremium && <Sparkles size={16} style={{ color: '#f59e0b', marginRight: '6px', verticalAlign: 'middle' }} />}
+              {isPremium && <Sparkles size={14} style={{ color: 'var(--color-warning)', marginRight: '5px', verticalAlign: 'middle' }} />}
               {auction.title}
             </h3>
           </div>
 
-          {/* Strong Financial Current Bid */}
-          <div className="card-financial-box">
-            <div className="price-label">Current Bid</div>
-            <div className="price-amount">{formatCurrency(auction.currentHighestBid || 0)}</div>
-          </div>
-
-          {hasBuyNow && (
-            <div className="card-buynow-row">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Zap size={14} style={{ color: '#8b5cf6' }} /> Buy Now
-              </span>
-              <strong style={{ color: '#8b5cf6' }}>{formatCurrency(auction.buyNowPrice)}</strong>
+          {/* Two-Column Price Row */}
+          <div
+            className="card-financial-box"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: hasBuyNow ? '1fr 1fr' : '1fr',
+              gap: '10px',
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: 'var(--bg-input)',
+              border: '1px solid var(--border-subtle)',
+              margin: '10px 0'
+            }}
+          >
+            <div>
+              <div className="price-label" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Current Bid</div>
+              <div className="price-amount" style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {formatCurrency(auction.currentHighestBid || 0)}
+              </div>
             </div>
-          )}
-
-          {/* Metadata Row */}
-          <div className="card-meta-details">
-            <div className="meta-item">
-              <span className="meta-label">Participants</span>
-              <span className="meta-val">{auction.participantsCount || 0} / {auction.maxParticipants || 15}</span>
-            </div>
-
-            <div className="meta-item">
-              <span className="meta-label">Entry Deposit</span>
-              <span className="meta-val" style={{ color: auction.entryFee > 0 ? '#f59e0b' : '#10b981' }}>
-                {auction.entryFee > 0 ? formatCurrency(auction.entryFee) : 'Free'}
-              </span>
-            </div>
-
-            {timeRemaining && (
-              <div className="meta-item">
-                <span className="meta-label">{isLive ? 'Ends in' : 'Ended'}</span>
-                <span className={`meta-val countdown-val ${timeRemaining.urgency === 'critical' ? 'countdown-critical' : timeRemaining.urgency === 'warning' ? 'countdown-warning' : ''}`}>
-                  {timeRemaining.text}
-                </span>
+            {hasBuyNow && (
+              <div style={{ borderLeft: '1px solid var(--border-color)', paddingLeft: '10px' }}>
+                <div className="price-label" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Buy Now</div>
+                <div className="price-amount" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--accent-primary)' }}>
+                  {formatCurrency(auction.buyNowPrice)}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Tags */}
-          <div className="card-tags-bar">
-            {auction.category && auction.category !== 'Other' && (
-              <span className="card-tag category-tag">{auction.category}</span>
-            )}
-            {auction.condition && (
-              <span className="card-tag condition-tag">{auction.condition.replace('_', ' ')}</span>
-            )}
-            {auction.isParticipated && (
-              <span className="card-tag participated-tag">✓ Joined</span>
+          {/* Compact Footer: Countdown & Participants */}
+          <div className="card-meta-details" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            <span>{auction.participantsCount || 0} / {auction.maxParticipants || 15} joined</span>
+            {timeRemaining && (
+              <span className={`countdown-val ${timeRemaining.urgency === 'critical' ? 'countdown-critical' : timeRemaining.urgency === 'warning' ? 'countdown-warning' : ''}`}>
+                {isLive ? timeRemaining.text : 'Ended'}
+              </span>
             )}
           </div>
         </div>
