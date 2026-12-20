@@ -3,10 +3,16 @@ let io;
 module.exports = {
   init: (httpServer) => {
     const { Server } = require('socket.io');
+    const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+
     io = new Server(httpServer, {
       cors: {
-        origin: '*', // In production, replace with frontend URL
+        origin: allowedOrigins,
         methods: ['GET', 'POST'],
+        credentials: true
       },
     });
 
