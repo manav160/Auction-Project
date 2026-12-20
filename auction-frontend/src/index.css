@@ -133,32 +133,6 @@ code {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Subtle Click Ripple (retained for App.jsx compatibility, toned to neutral) */
-.click-ripple {
-  position: fixed;
-  border-radius: 50%;
-  transform: translate(-50%, -50%) scale(0);
-  pointer-events: none;
-  border: 1px solid var(--border-color);
-  animation: clickRippleAnim 0.45s var(--ease-out-expo) forwards;
-  z-index: 99999;
-}
-
-@keyframes clickRippleAnim {
-  0% {
-    width: 0px;
-    height: 0px;
-    opacity: 0.45;
-    transform: translate(-50%, -50%) scale(0);
-  }
-  100% {
-    width: 64px;
-    height: 64px;
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
 /* Restrained Interaction Transitions */
 button,
 a,

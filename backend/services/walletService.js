@@ -63,10 +63,6 @@ class WalletService {
     }
 
     const wallet = await this.getWalletByUserId(userId, session);
-    if (wallet.availableBalance < amount) {
-      throw new Error(`Insufficient available balance (Available: ₹${wallet.availableBalance}, Required: ₹${amount})`);
-    }
-
     const result = await Wallet.findOneAndUpdate(
       { _id: wallet._id, availableBalance: { $gte: amount } },
       { $inc: { availableBalance: -amount, lockedBalance: amount, version: 1 } },
@@ -98,10 +94,6 @@ class WalletService {
     }
 
     const wallet = await this.getWalletByUserId(userId, session);
-    if (wallet.lockedBalance < amount) {
-      throw new Error(`Insufficient locked balance to unlock (Locked: ₹${wallet.lockedBalance}, Requested: ₹${amount})`);
-    }
-
     const result = await Wallet.findOneAndUpdate(
       { _id: wallet._id, lockedBalance: { $gte: amount } },
       { $inc: { availableBalance: amount, lockedBalance: -amount, version: 1 } },
@@ -125,53 +117,6 @@ class WalletService {
   }
 
   /**
-   * Transfer funds from one user's locked balance to another user's available balance
-   */
-  static async transferLockedToAvailable({ fromUserId, toUserId, amount, referenceType, referenceId, idempotencyKey, description }, session) {
-    if (await this.checkIdempotency(idempotencyKey, session)) {
-      return { sender: await this.getWalletByUserId(fromUserId, session), receiver: await this.getWalletByUserId(toUserId, session) };
-    }
-
-    const senderWallet = await this.getWalletByUserId(fromUserId, session);
-    const receiverWallet = await this.getWalletByUserId(toUserId, session);
-
-    if (senderWallet.lockedBalance < amount) {
-      throw new Error(`Sender has insufficient locked funds (Locked: ₹${senderWallet.lockedBalance}, Transfer amount: ₹${amount})`);
-    }
-
-    const updatedSender = await Wallet.findOneAndUpdate(
-      { _id: senderWallet._id, lockedBalance: { $gte: amount } },
-      { $inc: { lockedBalance: -amount, version: 1 } },
-      { session, returnDocument: 'after' }
-    );
-
-    if (!updatedSender) {
-      throw new Error(`Sender has insufficient locked funds (Locked: ₹${senderWallet.lockedBalance}, Transfer amount: ₹${amount})`);
-    }
-
-    const updatedReceiver = await Wallet.findOneAndUpdate(
-      { _id: receiverWallet._id },
-      { $inc: { availableBalance: amount, version: 1 } },
-      { session, returnDocument: 'after' }
-    );
-
-    if (!updatedReceiver) {
-      throw new Error('Receiver wallet update conflict. Please retry.');
-    }
-
-    await LedgerService.recordTransaction(
-      { referenceType, referenceId, idempotencyKey, description },
-      [
-        { walletId: senderWallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount },
-        { walletId: receiverWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount }
-      ],
-      session
-    );
-
-    return { sender: updatedSender, receiver: updatedReceiver };
-  }
-
-  /**
    * Pay fee to platform (Extension fee, Premium listing fee)
    */
   static async payFee({ userId, amount, referenceType, referenceId, idempotencyKey, description }, session) {
@@ -180,10 +125,6 @@ class WalletService {
     }
 
     const wallet = await this.getWalletByUserId(userId, session);
-    if (wallet.availableBalance < amount) {
-      throw new Error(`Insufficient funds to pay fee (Available: ₹${wallet.availableBalance}, Required Fee: ₹${amount})`);
-    }
-
     const updatedWallet = await Wallet.findOneAndUpdate(
       { _id: wallet._id, availableBalance: { $gte: amount } },
       { $inc: { availableBalance: -amount, version: 1 } },
@@ -237,10 +178,6 @@ class WalletService {
     }
 
     const buyerWallet = await this.getWalletByUserId(buyerId, session);
-    if (buyerWallet.availableBalance < entryFee) {
-      throw new Error(`Insufficient funds to pay refundable entry deposit (Available: ₹${buyerWallet.availableBalance}, Deposit: ₹${entryFee})`);
-    }
-
     const updatedBuyer = await Wallet.findOneAndUpdate(
       { _id: buyerWallet._id, availableBalance: { $gte: entryFee } },
       { $inc: { availableBalance: -entryFee, version: 1 } },
@@ -284,11 +221,6 @@ class WalletService {
 
     const buyerWallet = await this.getWalletByUserId(buyerId, session);
     const escrowWallet = await this.getEscrowWallet(session);
-
-    if (escrowWallet.lockedBalance < entryFeePaid) {
-      throw new Error(`Insufficient escrow balance to refund deposit (Escrow Locked: ₹${escrowWallet.lockedBalance}, Refund: ₹${entryFeePaid})`);
-    }
-
     const updatedEscrow = await Wallet.findOneAndUpdate(
       { _id: escrowWallet._id, lockedBalance: { $gte: entryFeePaid } },
       { $inc: { lockedBalance: -entryFeePaid, version: 1 } },
@@ -552,7 +484,7 @@ class WalletService {
   }
 
   static async getPendingEscrowBalance(userId) {
-    const Auction = mongoose.model('Auction');
+    const Auction = require('../models/Auction');
     const orders = await Auction.find({
       sellerId: userId,
       status: 'COMPLETED',

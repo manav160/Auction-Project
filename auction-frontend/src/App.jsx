@@ -40,22 +40,6 @@ const AppShell = () => {
     setTheme((prevTheme) => (prevTheme === 'dark' ? 'light' : 'dark'));
   };
 
-  useEffect(() => {
-    const handleGlobalClick = (e) => {
-      const ripple = document.createElement('div');
-      ripple.className = 'click-ripple';
-      ripple.style.left = `${e.clientX}px`;
-      ripple.style.top = `${e.clientY}px`;
-      document.body.appendChild(ripple);
-      setTimeout(() => {
-        ripple.remove();
-      }, 600);
-    };
-
-    window.addEventListener('click', handleGlobalClick);
-    return () => window.removeEventListener('click', handleGlobalClick);
-  }, []);
-
   const handleLogout = () => {
     logout();
     navigate('/auth');
@@ -63,12 +47,13 @@ const AppShell = () => {
 
   const userInitial = userName ? userName.charAt(0).toUpperCase() : 'U';
   const avatarSrc = getImageUrl(userAvatar);
+  const isAuthPage = location.pathname === '/auth';
 
   return (
     <div className="App">
       <header className="app-header">
         <div className="header-left">
-          {authenticated && (
+          {authenticated && !isAuthPage && (
             <button
               type="button"
               className="mobile-menu-toggle"
@@ -90,9 +75,15 @@ const AppShell = () => {
               <span className="brand-bid">BID</span><span className="brand-x">X</span>
             </span>
           </Link>
+
+          {isAuthPage && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+              • IDENTITY &amp; ACCESS GATEWAY
+            </span>
+          )}
         </div>
 
-        {authenticated && (
+        {authenticated && !isAuthPage && (
           <nav className="site-nav desktop-only-nav">
             <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Auctions
@@ -110,7 +101,7 @@ const AppShell = () => {
         )}
 
         <div className="nav-user-actions">
-          {authenticated ? (
+          {!isAuthPage && (authenticated ? (
             <>
               <Link
                 to="/profile"
@@ -146,23 +137,27 @@ const AppShell = () => {
             </>
           ) : (
             <Link to="/auth" className="nav-link active">Sign In</Link>
-          )}
+          ))}
 
-          <button 
+          <button
             type="button"
-            className="theme-toggle-btn"
+            className="theme-segmented-toggle"
             onClick={toggleTheme}
             title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
             aria-label="Toggle theme"
           >
-            {theme === 'dark' ? <Sun size={16} className="theme-toggle-icon" /> : <Moon size={16} className="theme-toggle-icon" />}
-            <span className="theme-toggle-text">{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            <span className={`theme-seg-option ${theme === 'light' ? 'active' : ''}`}>
+              <Sun size={14} strokeWidth={2} />
+            </span>
+            <span className={`theme-seg-option ${theme === 'dark' ? 'active' : ''}`}>
+              <Moon size={14} strokeWidth={2} />
+            </span>
           </button>
         </div>
       </header>
 
       {/* Mobile Drawer Overlay */}
-      {authenticated && mobileMenuOpen && (
+      {authenticated && !isAuthPage && mobileMenuOpen && (
         <div className="mobile-drawer-overlay" onClick={() => setMobileMenuOpen(false)}>
           <div className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-drawer-header">

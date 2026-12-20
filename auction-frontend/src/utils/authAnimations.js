@@ -5,7 +5,7 @@ export function animateSuccess(element) {
   element.classList.add('success-bounce', 'success-flash');
   setTimeout(() => {
     element.classList.remove('success-bounce', 'success-flash');
-  }, 900);
+  }, 350);
 }
 
 export function animateError(element) {

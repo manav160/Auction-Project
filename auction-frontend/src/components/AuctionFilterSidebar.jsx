@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Search, SlidersHorizontal, RotateCcw, Zap, X } from 'lucide-react';
+import { Search, SlidersHorizontal, RotateCcw, X } from 'lucide-react';
 import CustomSelect from './CustomSelect';
 import { CATEGORIES, CONDITIONS, LISTING_TIERS, ENTRY_FEE_OPTIONS } from '../utils/constants';
 
