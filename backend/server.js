@@ -20,28 +20,14 @@ const WalletService = require('./services/walletService');
 dotenv.config();
 
 const app = express();
-app.set('trust proxy', 1);
 
 const server = http.createServer(app);
 
 // Initialize Socket.io
 socket.init(server);
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
 // Middleware
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error('Not allowed by CORS'));
-  },
-  credentials: true
-}));
+app.use(cors());
 app.use(express.json());
 
 // Health check (mounted before auth/API routes)

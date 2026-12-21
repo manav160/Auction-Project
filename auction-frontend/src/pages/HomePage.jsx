@@ -1,20 +1,26 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { SlidersHorizontal, PackageSearch } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { SlidersHorizontal, PackageSearch, LayoutGrid, List } from 'lucide-react';
 import api from '../services/api';
 import AuctionCard from '../components/AuctionCard';
 import CustomSelect from '../components/CustomSelect';
 import AuctionFilterSidebar from '../components/AuctionFilterSidebar';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { SORT_OPTIONS } from '../utils/constants';
+import heroBannerImg from '../assets/hero-gavel-banner.jpg';
 
 const HomePage = () => {
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
+
   const [auctions, setAuctions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pagination, setPagination] = useState({ total: 0, page: 1, pages: 1 });
-  
+  const [viewMode, setViewMode] = useState('grid');
+
   // Pending filter inputs
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlQuery);
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [condition, setCondition] = useState('');
@@ -26,7 +32,7 @@ const HomePage = () => {
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
 
-  const [isFilterApplied, setIsFilterApplied] = useState(false);
+  const [isFilterApplied, setIsFilterApplied] = useState(Boolean(urlQuery));
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   // Fetch function accepting explicit filter parameters
@@ -55,7 +61,7 @@ const HomePage = () => {
       params.append('limit', '12');
 
       const res = await api.get(`/auctions?${params.toString()}`);
-      
+
       if (res.data && Array.isArray(res.data)) {
         setAuctions(res.data);
         setPagination({ total: res.data.length, page: 1, pages: 1 });
@@ -73,10 +79,18 @@ const HomePage = () => {
     }
   }, []);
 
-  // Initial load on mount
+  // Sync topbar ?q= search and initial load
   useEffect(() => {
-    loadAuctions(null, 1);
-  }, [loadAuctions]);
+    if (urlQuery) {
+      setSearch(urlQuery);
+      setIsFilterApplied(true);
+      setPage(1);
+      loadAuctions({ search: urlQuery, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort }, 1);
+    } else {
+      loadAuctions(null, 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQuery, loadAuctions]);
 
   // Handle Apply Filter Button click
   const handleApplyFilters = (e) => {
@@ -133,7 +147,7 @@ const HomePage = () => {
     try {
       const res = await api.post(`/watchlist/${auctionId}/toggle`);
       const isWatchlisted = res.data.isWatchlisted;
-      
+
       setAuctions(prev =>
         prev.map(auc =>
           auc._id === auctionId ? { ...auc, isWatchlisted } : auc
@@ -150,33 +164,23 @@ const HomePage = () => {
 
   return (
     <div className="page-shell marketplace-shell">
-      {/* Compact Single-Row Marketplace Header */}
-      <div className="marketplace-header-bar">
-        <div>
-          <h1 className="marketplace-title">Live Auctions</h1>
-          <p className="marketplace-subtitle">Escrow-protected real-time bidding</p>
-        </div>
-
-        <div className="marketplace-header-actions">
-          <span className="tabular-nums" style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            {pagination.total} {pagination.total === 1 ? 'listing' : 'listings'}
-          </span>
-          <div className="results-sort-bar">
-            <span className="sort-label">Sort:</span>
-            <CustomSelect
-              options={SORT_OPTIONS}
-              value={sort}
-              onChange={(val) => {
-                setSort(val);
-                if (isFilterApplied) {
-                  loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
-                } else {
-                  loadAuctions({ sort: val }, page);
-                }
-              }}
-              className="sort-dropdown"
-            />
-          </div>
+      {/* Deep Navy & Cobalt Hero Banner */}
+      <div
+        className="live-auctions-hero-banner"
+        style={{
+          backgroundImage: `linear-gradient(90deg, rgba(6, 21, 57, 0.94) 0%, rgba(6, 21, 57, 0.65) 48%, rgba(10, 54, 157, 0.12) 100%), url(${heroBannerImg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'right center',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        <div className="hero-banner-copy" style={{ position: 'relative', zIndex: 1 }}>
+          <h1 className="hero-banner-title">
+            Live <span className="hero-banner-accent">Auctions</span>
+          </h1>
+          <p className="hero-banner-subtitle">
+            Bid smart. Escrow-protected real-time auctions.
+          </p>
         </div>
       </div>
 
@@ -222,31 +226,55 @@ const HomePage = () => {
 
         {/* Results Section */}
         <section className="results-panel">
-          <div className="results-header">
+          <div className="results-toolbar-row">
             <h2 className="results-title">
-              {isFilterApplied ? 'Filtered Results' : 'Ongoing Live Auctions'}
+              {isFilterApplied ? 'Filtered Results' : 'Live Auctions'}{' '}
+              <span className="results-count-muted tabular-nums">({pagination.total} listings)</span>
             </h2>
 
-            <div className="results-sort-bar">
-              <span className="sort-label">Sort:</span>
-              <CustomSelect
-                options={SORT_OPTIONS}
-                value={sort}
-                onChange={(val) => {
-                  setSort(val);
-                  if (isFilterApplied) {
-                    loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
-                  } else {
-                    loadAuctions({ sort: val }, page);
-                  }
-                }}
-                className="sort-dropdown"
-              />
+            <div className="results-toolbar-right">
+              <div className="results-sort-bar">
+                <span className="sort-label">Sort by:</span>
+                <CustomSelect
+                  options={SORT_OPTIONS}
+                  value={sort}
+                  onChange={(val) => {
+                    setSort(val);
+                    if (isFilterApplied) {
+                      loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
+                    } else {
+                      loadAuctions({ sort: val }, page);
+                    }
+                  }}
+                  className="sort-dropdown"
+                />
+              </div>
+
+              <div className="view-mode-toggle" role="group" aria-label="View mode">
+                <button
+                  type="button"
+                  className={`view-mode-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                  onClick={() => setViewMode('grid')}
+                  title="Grid view"
+                  aria-label="Grid view"
+                >
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  type="button"
+                  className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`}
+                  onClick={() => setViewMode('list')}
+                  title="List view"
+                  aria-label="List view"
+                >
+                  <List size={16} />
+                </button>
+              </div>
             </div>
           </div>
 
           {error && <p className="error-text">{error}</p>}
-          
+
           {loading ? (
             <LoadingSpinner message="Loading active auctions..." />
           ) : auctions.length === 0 ? (
@@ -276,7 +304,7 @@ const HomePage = () => {
             </div>
           ) : (
             <>
-              <div className="auction-grid animate-grid">
+              <div className={`auction-grid ${viewMode === 'list' ? 'auction-list-view' : ''}`}>
                 {auctions.map((auction) => (
                   <AuctionCard
                     key={auction._id}

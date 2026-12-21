@@ -1,7 +1,9 @@
 import React, { memo } from 'react';
-import { Search, SlidersHorizontal, RotateCcw, X } from 'lucide-react';
+import { Search, Filter, RotateCcw, X, ShieldCheck, Star } from 'lucide-react';
 import CustomSelect from './CustomSelect';
-import { CATEGORIES, CONDITIONS, LISTING_TIERS, ENTRY_FEE_OPTIONS } from '../utils/constants';
+import { CATEGORIES, CONDITIONS, LISTING_TIERS } from '../utils/constants';
+
+const MAX_SLIDER_PRICE = 50000;
 
 const AuctionFilterSidebar = ({
   search,
@@ -14,10 +16,6 @@ const AuctionFilterSidebar = ({
   setListingType,
   status,
   setStatus,
-  entryFeeType,
-  setEntryFeeType,
-  hasBuyNow,
-  setHasBuyNow,
   minPrice,
   setMinPrice,
   maxPrice,
@@ -28,12 +26,23 @@ const AuctionFilterSidebar = ({
   onApplyFilters,
   onClearFilters
 }) => {
+  const sliderValue =
+    maxPrice === '' || Number(maxPrice) >= MAX_SLIDER_PRICE
+      ? MAX_SLIDER_PRICE
+      : Math.max(0, Number(maxPrice) || 0);
+
+  const handleSliderChange = (e) => {
+    const val = Number(e.target.value);
+    setMinPrice('');
+    setMaxPrice(val >= MAX_SLIDER_PRICE ? '' : String(val));
+  };
+
   return (
     <aside className={`filter-panel-card panel-card ${showMobileFilters ? 'mobile-filters-open' : ''}`}>
-      <div className="panel-header">
+      <div className="panel-header filter-panel-header">
         <h3>
-          <SlidersHorizontal size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
-          Find Auctions
+          <Filter size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+          Filters
         </h3>
         {showMobileFilters && (
           <button
@@ -45,22 +54,30 @@ const AuctionFilterSidebar = ({
             <X size={18} />
           </button>
         )}
-        {isAnyFilterActive && (
-          <button type="button" className="text-button reset-link" onClick={onClearFilters}>
-            <RotateCcw size={13} style={{ marginRight: '4px' }} /> Reset
-          </button>
-        )}
+        <button
+          type="button"
+          className="text-button reset-link"
+          onClick={onClearFilters}
+          style={{
+            color: 'var(--primary, #2563eb)',
+            fontWeight: 600,
+            opacity: isAnyFilterActive ? 1 : 0.75
+          }}
+        >
+          {isAnyFilterActive && <RotateCcw size={13} style={{ marginRight: '4px' }} />}
+          Reset All
+        </button>
       </div>
 
       <form onSubmit={onApplyFilters} className="filter-scroll-container">
         {/* Search Input */}
         <div className="form-group">
-          <label className="form-label">Search Query</label>
+          <label className="form-label">Search</label>
           <div className="input-with-icon">
-            <Search size={16} className="field-icon" />
+            <Search size={15} className="field-icon" />
             <input
               type="text"
-              placeholder="Title or keyword..."
+              placeholder="Search auctions..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="form-field search-input-glow"
@@ -71,7 +88,7 @@ const AuctionFilterSidebar = ({
         {/* Category Filter Chips */}
         <div className="form-group">
           <label className="form-label">Category</label>
-          <div className="category-filter-rail">
+          <div className="category-filter-rail" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             <button
               type="button"
               className={`category-chip ${category === '' ? 'active' : ''}`}
@@ -94,7 +111,10 @@ const AuctionFilterSidebar = ({
 
         {/* Condition Dropdown */}
         <div className="form-group">
-          <label className="form-label">Condition</label>
+          <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <ShieldCheck size={14} style={{ color: 'var(--text-secondary)' }} />
+            Condition
+          </label>
           <CustomSelect
             options={[
               { value: '', label: 'Any Condition' },
@@ -108,7 +128,10 @@ const AuctionFilterSidebar = ({
 
         {/* Listing Tier Dropdown */}
         <div className="form-group">
-          <label className="form-label">Listing Tier</label>
+          <label className="form-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <Star size={14} style={{ color: 'var(--text-secondary)' }} />
+            Listing Tier
+          </label>
           <CustomSelect
             options={LISTING_TIERS}
             value={listingType}
@@ -145,75 +168,62 @@ const AuctionFilterSidebar = ({
           </div>
         </div>
 
-        {/* Entry Deposit Filter */}
-        <div className="form-group">
-          <label className="form-label">Entry Deposit</label>
-          <CustomSelect
-            options={ENTRY_FEE_OPTIONS}
-            value={entryFeeType}
-            onChange={(val) => setEntryFeeType(val)}
-            placeholder="Any Entry Deposit"
-          />
-        </div>
-
-        {/* Buy Now Checkbox */}
-        <div className="form-group">
-          <label
-            htmlFor="buyNowCheck"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              cursor: 'pointer',
-              fontSize: '0.88rem',
-              fontWeight: 500,
-              color: 'var(--text-secondary)'
-            }}
-          >
-            <input
-              type="checkbox"
-              id="buyNowCheck"
-              checked={hasBuyNow}
-              onChange={(e) => setHasBuyNow(e.target.checked)}
-            />
-            <span>Has Buy Now Price</span>
-          </label>
-        </div>
-
-        {/* Price Range Filter */}
+        {/* Price Range Slider */}
         <div className="form-group">
           <label className="form-label">Price Range</label>
-          <div className="price-input-row">
-            <input
-              type="number"
-              placeholder="Min ₹"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              className="form-field"
-              min="0"
-            />
-            <input
-              type="number"
-              placeholder="Max ₹"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              className="form-field"
-              min="0"
-            />
+          <input
+            type="range"
+            min={0}
+            max={MAX_SLIDER_PRICE}
+            step={500}
+            value={sliderValue}
+            onChange={handleSliderChange}
+            aria-label="Maximum price range"
+            style={{
+              width: '100%',
+              accentColor: '#2563eb',
+              cursor: 'pointer',
+              margin: '6px 0 4px'
+            }}
+          />
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              fontVariantNumeric: 'tabular-nums'
+            }}
+          >
+            <span>₹0</span>
+            <span>
+              {sliderValue >= MAX_SLIDER_PRICE
+                ? '₹50,000+'
+                : `₹${sliderValue.toLocaleString('en-IN')}`}
+            </span>
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* Apply Filters Button */}
         <div className="filter-actions-group">
-          <button type="submit" className="btn-primary-action apply-filters-btn">
+          <button
+            type="submit"
+            className="btn-primary-action apply-filters-btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              background: '#1d4ed8',
+              color: '#ffffff',
+              borderRadius: '10px',
+              fontWeight: 600
+            }}
+          >
+            <Filter size={15} />
             Apply Filters
           </button>
-
-          {isAnyFilterActive && (
-            <button type="button" className="btn-secondary-action reset-filters-btn" onClick={onClearFilters}>
-              Reset Filters
-            </button>
-          )}
         </div>
       </form>
     </aside>

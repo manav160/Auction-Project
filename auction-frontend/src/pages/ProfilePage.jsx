@@ -423,9 +423,11 @@ const ProfilePage = () => {
               <LoadingSpinner message="Loading profile..." />
             ) : profile ? (
               <div className="detail-metrics">
-                <div>
+                <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
                   <strong>Email</strong>
-                  <p>{profile.email}</p>
+                  <p style={{ overflowWrap: 'anywhere', wordBreak: 'break-word', margin: '4px 0 0' }}>
+                    {profile.email}
+                  </p>
                 </div>
                 <div>
                   <strong>Available Balance</strong>
