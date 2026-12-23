@@ -28,7 +28,4 @@ watchlistSchema.index(
   { unique: true }
 );
 
-// Fast lookup for user's watchlisted items
-watchlistSchema.index({ userId: 1 });
-
 module.exports = mongoose.model('Watchlist', watchlistSchema);

@@ -55,7 +55,7 @@ const auctionSchema = new mongoose.Schema({
   },
   currentHighestBid: {
     type: Number,
-    default: function() {
+    default: function () {
       return this.startingPrice;
     }
   },
@@ -68,6 +68,8 @@ const auctionSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+
+
   startDate: {
     type: Date,
     default: Date.now
@@ -100,11 +102,7 @@ const auctionSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
-  endCondition: {
-    type: String,
-    enum: ['time'],
-    default: 'time'
-  },
+
   // Business Model Fields
   listingType: {
     type: String,
@@ -127,6 +125,7 @@ const auctionSchema = new mongoose.Schema({
     min: 0,
     max: 100
   },
+  // PlatformSettings holds the default rates (8% Standard / 5% Premium), snapshotting the rate directly onto each Auction guarantees that if an admin changes the platform commission later, already-running auctions still settle at the exact percentage the seller agreed to at creation time.
   totalEntryFeesCollected: {
     type: Number,
     default: 0,
@@ -142,6 +141,7 @@ const auctionSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+
   lastExtensionDate: {
     type: Date,
     default: null
@@ -163,7 +163,7 @@ const auctionSchema = new mongoose.Schema({
     grossAmount: { type: Number, default: 0 },
     commissionAmount: { type: Number, default: 0 },
     escrowAmount: { type: Number, default: 0 },
-    penaltyCharged: { type: Number, default: 0 },
+    penaltyCharged: { type: Number,default: 0 },
     trackingInfo: { type: String, default: '' },
     shipBy: { type: Date, default: null },
     shippedAt: { type: Date, default: null },
@@ -182,7 +182,7 @@ auctionSchema.index({ title: 'text', description: 'text' });
 
 // Compound & Query Optimization Indexes
 auctionSchema.index({ _id: 1, status: 1, currentHighestBid: 1 }); // Atomic bid acceptance
-auctionSchema.index({ listingType: -1, createdAt: -1 });
+auctionSchema.index({ listingType: 1, createdAt: -1 });
 auctionSchema.index({ sellerId: 1 });
 auctionSchema.index({ status: 1 });
 auctionSchema.index({ category: 1, status: 1 });

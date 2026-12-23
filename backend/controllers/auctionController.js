@@ -124,7 +124,7 @@ const getAuctions = async (req, res) => {
       'buy-now-desc': { buyNowPrice: -1 },
       'most-participants': { participantsCount: -1 }
     };
-    const sortOption = sortOptions[sort] || { listingType: -1, createdAt: -1 };
+    const sortOption = sortOptions[sort] || { listingType: 1, createdAt: -1 };
 
     const pageNum = parseInt(page, 10) || 1;
     const limitNum = parseInt(limit, 10) || 24;
