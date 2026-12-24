@@ -1,10 +1,10 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { extendAuction } = require('../controllers/extendController');
-const { protect } = require('../middleware/authMiddleware');
+import { extendAuction } from '../controllers/extendController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 router.post('/', protect, extendAuction);
 router.post('/:id', protect, extendAuction);
 
-module.exports = router;
+export default router;
 

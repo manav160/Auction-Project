@@ -1,7 +1,7 @@
-const LedgerEntry = require('../models/LedgerEntry');
-const User = require('../models/User');
-const WalletService = require('../services/walletService');
-const { withTransaction } = require('../utils/transaction');
+import LedgerEntry from '../models/LedgerEntry.js';
+import User from '../models/User.js';
+import WalletService from '../services/walletService.js';
+import { withTransaction } from '../utils/transaction.js';
 
 // @desc    Get authenticated user's wallet balances and recent transactions
 // @route   GET /api/wallet
@@ -157,7 +157,7 @@ const withdraw = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   getWallet,
   deposit,
   withdraw

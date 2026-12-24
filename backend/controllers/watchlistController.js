@@ -1,7 +1,7 @@
-const Watchlist = require('../models/Watchlist');
-const Auction = require('../models/Auction');
-const { enrichAuctions } = require('../utils/enricher');
-const { withTransaction } = require('../utils/transaction');
+import Watchlist from '../models/Watchlist.js';
+import Auction from '../models/Auction.js';
+import { enrichAuctions } from '../utils/enricher.js';
+import { withTransaction } from '../utils/transaction.js';
 
 // @desc    Toggle auction in user's watchlist
 // @route   POST /api/watchlist/:auctionId/toggle
@@ -67,4 +67,4 @@ const getWatchlist = async (req, res) => {
   }
 };
 
-module.exports = { toggleWatchlist, getWatchlist };
+export { toggleWatchlist, getWatchlist };

@@ -1,7 +1,7 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { joinAuction, unjoinAuction } = require('../controllers/joinController');
-const { protect } = require('../middleware/authMiddleware');
+import { joinAuction, unjoinAuction } from '../controllers/joinController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 // POST /api/join - Join an auction
 router.post('/', protect, joinAuction);
@@ -10,5 +10,5 @@ router.post('/', protect, joinAuction);
 router.delete('/:auctionId', protect, unjoinAuction);
 router.post('/:auctionId/unjoin', protect, unjoinAuction);
 
-module.exports = router;
+export default router;
 

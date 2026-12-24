@@ -1,8 +1,8 @@
-const Participation = require('../models/Participation');
-const Auction = require('../models/Auction');
-const WalletService = require('../services/walletService');
-const { withTransaction } = require('../utils/transaction');
-const socket = require('../socket');
+import Participation from '../models/Participation.js';
+import Auction from '../models/Auction.js';
+import WalletService from '../services/walletService.js';
+import { withTransaction } from '../utils/transaction.js';
+import socket from '../socket.js';
 
 // @desc    Join an auction
 // @route   POST /api/join or POST /api/auctions/:id/join
@@ -177,4 +177,4 @@ const unjoinAuction = async (req, res) => {
   }
 };
 
-module.exports = { joinAuction, unjoinAuction };
+export { joinAuction, unjoinAuction };

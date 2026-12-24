@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 // Embedded sub-schema for bids stored inside each auction document
 const embeddedBidSchema = new mongoose.Schema({
@@ -190,4 +190,4 @@ auctionSchema.index({ condition: 1 });
 auctionSchema.index({ buyNowPrice: 1 });
 auctionSchema.index({ endDate: 1 });
 
-module.exports = mongoose.model('Auction', auctionSchema);
+export default mongoose.model('Auction', auctionSchema);

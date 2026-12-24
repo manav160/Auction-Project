@@ -1,14 +1,14 @@
-const { isValidObjectId } = require('mongoose');
-const Auction = require('../models/Auction');
-const Participation = require('../models/Participation');
-const User = require('../models/User');
-const { enrichAuction, enrichAuctions } = require('../utils/enricher');
-const AuctionService = require('../services/auctionService');
-const WalletService = require('../services/walletService');
-const PlatformSettingsService = require('../services/platformSettingsService');
-const { withTransaction } = require('../utils/transaction');
-const { placeBid, getBidHistory } = require('./bidController');
-const { extendAuction } = require('./extendController');
+import { isValidObjectId } from 'mongoose';
+import Auction from '../models/Auction.js';
+import Participation from '../models/Participation.js';
+import User from '../models/User.js';
+import { enrichAuction, enrichAuctions } from '../utils/enricher.js';
+import AuctionService from '../services/auctionService.js';
+import WalletService from '../services/walletService.js';
+import PlatformSettingsService from '../services/platformSettingsService.js';
+import { withTransaction } from '../utils/transaction.js';
+import { placeBid, getBidHistory } from './bidController.js';
+import { extendAuction } from './extendController.js';
 
 /**
  * Validates that startingPrice is strictly below 70% of buyNowPrice so Buy Now is active at launch.
@@ -608,7 +608,7 @@ const publishAuction = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   getAuctions,
   getAuctionById,
   createAuction,

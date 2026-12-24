@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const ledgerEntrySchema = new mongoose.Schema({
   walletId: {
@@ -35,4 +35,4 @@ const ledgerEntrySchema = new mongoose.Schema({
 ledgerEntrySchema.index({ walletId: 1 });
 ledgerEntrySchema.index({ transactionId: 1 });
 
-module.exports = mongoose.model('LedgerEntry', ledgerEntrySchema);
+export default mongoose.model('LedgerEntry', ledgerEntrySchema);

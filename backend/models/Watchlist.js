@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const watchlistSchema = new mongoose.Schema(
   {
@@ -28,4 +28,4 @@ watchlistSchema.index(
   { unique: true }
 );
 
-module.exports = mongoose.model('Watchlist', watchlistSchema);
+export default mongoose.model('Watchlist', watchlistSchema);

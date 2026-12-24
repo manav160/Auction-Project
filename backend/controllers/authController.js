@@ -1,8 +1,8 @@
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
-const User = require('../models/User');
-const WalletService = require('../services/walletService');
-const { cloudinary } = require('../middleware/uploadMiddleware');
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import User from '../models/User.js';
+import WalletService from '../services/walletService.js';
+import { cloudinary } from '../middleware/uploadMiddleware.js';
 
 const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
@@ -184,7 +184,7 @@ const updateProfile = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   registerUser,
   loginUser,
   getMe,

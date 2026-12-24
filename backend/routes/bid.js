@@ -1,7 +1,7 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { placeBid, getBidHistory } = require('../controllers/bidController');
-const { protect } = require('../middleware/authMiddleware');
+import { placeBid, getBidHistory } from '../controllers/bidController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 // POST /api/bid - Place a bid (auctionId in body)
 router.post('/', protect, placeBid);
@@ -9,4 +9,4 @@ router.post('/', protect, placeBid);
 // GET /api/bid/:auctionId - Get bid history
 router.get('/:auctionId', getBidHistory);
 
-module.exports = router;
+export default router;

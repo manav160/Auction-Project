@@ -1,20 +1,24 @@
 // Fix DNS resolution for MongoDB Atlas on Windows
-const dns = require('dns');
+import dns from 'dns';
 dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
-const mongoose = require('mongoose');
-const dotenv = require('dotenv');
-const path = require('path');
-const assert = require('assert');
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+import path from 'path';
+import assert from 'assert';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const User = require('../models/User');
-const Wallet = require('../models/Wallet');
-const Auction = require('../models/Auction');
-const Participation = require('../models/Participation');
-const BiddingService = require('../services/biddingService');
-const PlatformSettingsService = require('../services/platformSettingsService');
+import User from '../models/User.js';
+import Wallet from '../models/Wallet.js';
+import Auction from '../models/Auction.js';
+import Participation from '../models/Participation.js';
+import BiddingService from '../services/biddingService.js';
+import PlatformSettingsService from '../services/platformSettingsService.js';
 
 async function createTestUser(name, initialBalance = 50000) {
   const user = await User.create({

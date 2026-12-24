@@ -1,5 +1,5 @@
-const { isValidObjectId } = require('mongoose');
-const FulfillmentService = require('../services/fulfillmentService');
+import { isValidObjectId } from 'mongoose';
+import FulfillmentService from '../services/fulfillmentService.js';
 
 // @desc    Seller marks a completed order as shipped
 // @route   POST /api/auctions/:id/ship
@@ -69,7 +69,7 @@ const claimUnshippedRefund = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   shipOrder,
   confirmDelivery,
   claimUnshippedRefund

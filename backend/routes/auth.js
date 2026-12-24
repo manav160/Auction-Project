@@ -1,8 +1,8 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { registerUser, loginUser, getMe, uploadAvatar, removeAvatar, updateProfile } = require('../controllers/authController');
-const { protect } = require('../middleware/authMiddleware');
-const { uploadAvatarImage } = require('../middleware/uploadMiddleware');
+import { registerUser, loginUser, getMe, uploadAvatar, removeAvatar, updateProfile } from '../controllers/authController.js';
+import { protect } from '../middleware/authMiddleware.js';
+import { uploadAvatarImage } from '../middleware/uploadMiddleware.js';
 
 router.post('/register', registerUser);
 router.post('/login', loginUser);
@@ -15,5 +15,5 @@ router.put('/profile', protect, updateProfile);
 router.post('/avatar', protect, uploadAvatarImage.single('avatar'), uploadAvatar);
 router.delete('/avatar', protect, removeAvatar);
 
-module.exports = router;
+export default router;
 

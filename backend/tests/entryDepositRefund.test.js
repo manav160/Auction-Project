@@ -1,26 +1,30 @@
 // Fix DNS resolution for MongoDB Atlas on Windows
-const dns = require('dns');
+import dns from 'dns';
 dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
-const mongoose = require('mongoose');
-const dotenv = require('dotenv');
-const path = require('path');
-const assert = require('assert');
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+import path from 'path';
+import assert from 'assert';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const User = require('../models/User');
-const Wallet = require('../models/Wallet');
-const Auction = require('../models/Auction');
-const Participation = require('../models/Participation');
-const Transaction = require('../models/Transaction');
-const LedgerEntry = require('../models/LedgerEntry');
-const PlatformSettings = require('../models/PlatformSettings');
-const AuctionService = require('../services/auctionService');
-const BiddingService = require('../services/biddingService');
-const WalletService = require('../services/walletService');
-const PlatformSettingsService = require('../services/platformSettingsService');
-const { joinAuction, unjoinAuction } = require('../controllers/joinController');
+import User from '../models/User.js';
+import Wallet from '../models/Wallet.js';
+import Auction from '../models/Auction.js';
+import Participation from '../models/Participation.js';
+import Transaction from '../models/Transaction.js';
+import LedgerEntry from '../models/LedgerEntry.js';
+import PlatformSettings from '../models/PlatformSettings.js';
+import AuctionService from '../services/auctionService.js';
+import BiddingService from '../services/biddingService.js';
+import WalletService from '../services/walletService.js';
+import PlatformSettingsService from '../services/platformSettingsService.js';
+import { joinAuction, unjoinAuction } from '../controllers/joinController.js';
 
 function createMockRes() {
   const res = {

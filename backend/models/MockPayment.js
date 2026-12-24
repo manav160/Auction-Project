@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const mockPaymentSchema = new mongoose.Schema({
   auctionId: {
@@ -47,4 +47,4 @@ const mockPaymentSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-module.exports = mongoose.model('MockPayment', mockPaymentSchema);
+export default mongoose.model('MockPayment', mockPaymentSchema);

@@ -1,9 +1,9 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { toggleWatchlist, getWatchlist } = require('../controllers/watchlistController');
-const { protect } = require('../middleware/authMiddleware');
+import { toggleWatchlist, getWatchlist } from '../controllers/watchlistController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 router.get('/', protect, getWatchlist);
 router.post('/:auctionId/toggle', protect, toggleWatchlist);
 
-module.exports = router;
+export default router;

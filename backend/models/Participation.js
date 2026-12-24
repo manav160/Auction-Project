@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const participationSchema = new mongoose.Schema(
   {
@@ -36,4 +36,4 @@ participationSchema.index(
 // Fast lookup: "Which auctions has this user joined?"
 participationSchema.index({ userId: 1 });
 
-module.exports = mongoose.model('Participation', participationSchema);
+export default mongoose.model('Participation', participationSchema);

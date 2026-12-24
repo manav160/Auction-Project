@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const platformSettingsSchema = new mongoose.Schema({
   key: {
@@ -96,4 +96,4 @@ const platformSettingsSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-module.exports = mongoose.model('PlatformSettings', platformSettingsSchema);
+export default mongoose.model('PlatformSettings', platformSettingsSchema);

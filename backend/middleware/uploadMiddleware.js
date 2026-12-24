@@ -1,7 +1,7 @@
-const multer = require("multer");
-const { CloudinaryStorage } = require("multer-storage-cloudinary");
-const cloudinary = require("cloudinary").v2;
-require("dotenv").config();
+import multer from "multer";
+import { CloudinaryStorage } from "multer-storage-cloudinary";
+import { v2 as cloudinary } from "cloudinary";
+import "dotenv/config";
 
 // Configure Cloudinary
 cloudinary.config({
@@ -62,7 +62,5 @@ const uploadAvatarImage = multer({
   fileFilter,
 });
 
-module.exports = uploadAuctionImage;
-module.exports.uploadAuctionImage = uploadAuctionImage;
-module.exports.uploadAvatarImage = uploadAvatarImage;
-module.exports.cloudinary = cloudinary;
+export default uploadAuctionImage;
+export { uploadAuctionImage, uploadAvatarImage, cloudinary };

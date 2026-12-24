@@ -1,18 +1,27 @@
 // Fix DNS resolution for MongoDB Atlas on Windows
-const dns = require('dns');
+import dns from 'dns';
 dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
-const express = require('express');
-const cors = require('cors');
-const dotenv = require('dotenv');
-const http = require('http');
-const connectDB = require('./config/db');
-const socket = require('./socket');
-const AuctionService = require('./services/auctionService');
-const FulfillmentService = require('./services/fulfillmentService');
-const ReconciliationService = require('./services/reconciliationService');
-const PlatformSettingsService = require('./services/platformSettingsService');
-const WalletService = require('./services/walletService');
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import http from 'http';
+import connectDB from './config/db.js';
+import socket from './socket.js';
+import AuctionService from './services/auctionService.js';
+import FulfillmentService from './services/fulfillmentService.js';
+import ReconciliationService from './services/reconciliationService.js';
+import PlatformSettingsService from './services/platformSettingsService.js';
+import WalletService from './services/walletService.js';
+import authRoutes from './routes/auth.js';
+import auctionRoutes from './routes/auctions.js';
+import bidRoutes from './routes/bid.js';
+import buyerRoutes from './routes/buyer.js';
+import joinRoutes from './routes/join.js';
+import participationRoutes from './routes/participations.js';
+import extendRoutes from './routes/extend.js';
+import watchlistRoutes from './routes/watchlist.js';
+import walletRoutes from './routes/walletRoutes.js';
 
 dotenv.config();
 
@@ -27,15 +36,15 @@ app.use(cors());
 app.use(express.json());
 
 // Routes
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/auctions', require('./routes/auctions'));
-app.use('/api/bid', require('./routes/bid'));
-app.use('/api/buyer', require('./routes/buyer'));
-app.use('/api/join', require('./routes/join'));
-app.use('/api/participations', require('./routes/participations'));
-app.use('/api/extend', require('./routes/extend'));
-app.use('/api/watchlist', require('./routes/watchlist'));
-app.use('/api/wallet', require('./routes/walletRoutes'));
+app.use('/api/auth', authRoutes);
+app.use('/api/auctions', auctionRoutes);
+app.use('/api/bid', bidRoutes);
+app.use('/api/buyer', buyerRoutes);
+app.use('/api/join', joinRoutes);
+app.use('/api/participations', participationRoutes);
+app.use('/api/extend', extendRoutes);
+app.use('/api/watchlist', watchlistRoutes);
+app.use('/api/wallet', walletRoutes);
 
 const PORT = process.env.PORT || 3001;
 

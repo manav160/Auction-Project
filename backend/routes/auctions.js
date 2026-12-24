@@ -1,6 +1,6 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const {
+import {
   getAuctions,
   getAuctionById,
   createAuction,
@@ -14,11 +14,11 @@ const {
   getBidHistory,
   extendAuction,
   closeAuction
-} = require('../controllers/auctionController');
-const { joinAuction, unjoinAuction } = require('../controllers/joinController');
-const { shipOrder, confirmDelivery, claimUnshippedRefund } = require('../controllers/fulfillmentController');
-const { protect, optionalAuth } = require('../middleware/authMiddleware');
-const upload = require('../middleware/uploadMiddleware');
+} from '../controllers/auctionController.js';
+import { joinAuction, unjoinAuction } from '../controllers/joinController.js';
+import { shipOrder, confirmDelivery, claimUnshippedRefund } from '../controllers/fulfillmentController.js';
+import { protect, optionalAuth } from '../middleware/authMiddleware.js';
+import upload from '../middleware/uploadMiddleware.js';
 
 router.get('/seller', protect, getSellerAuctions);
 router.get('/', optionalAuth, getAuctions);
@@ -49,4 +49,4 @@ router.post('/:id/ship', protect, shipOrder);
 router.post('/:id/confirm-delivery', protect, confirmDelivery);
 router.post('/:id/claim-unshipped-refund', protect, claimUnshippedRefund);
 
-module.exports = router;
+export default router;

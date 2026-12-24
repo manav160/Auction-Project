@@ -1,8 +1,9 @@
-const mongoose = require('mongoose');
-const Wallet = require('../models/Wallet');
-const Transaction = require('../models/Transaction');
-const MockPayment = require('../models/MockPayment');
-const LedgerService = require('./ledgerService');
+import mongoose from 'mongoose';
+import Wallet from '../models/Wallet.js';
+import Transaction from '../models/Transaction.js';
+import MockPayment from '../models/MockPayment.js';
+import Auction from '../models/Auction.js';
+import LedgerService from './ledgerService.js';
 
 class WalletService {
   static SYSTEM_USER_ID = new mongoose.Types.ObjectId('000000000000000000000000');
@@ -484,7 +485,6 @@ class WalletService {
   }
 
   static async getPendingEscrowBalance(userId) {
-    const Auction = require('../models/Auction');
     const orders = await Auction.find({
       sellerId: userId,
       status: 'COMPLETED',
@@ -497,4 +497,4 @@ class WalletService {
   }
 }
 
-module.exports = WalletService;
+export default WalletService;

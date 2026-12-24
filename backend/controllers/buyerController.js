@@ -1,6 +1,6 @@
-const BiddingService = require('../services/biddingService');
-const { getMyParticipations } = require('./participationController');
-const socket = require('../socket');
+import BiddingService from '../services/biddingService.js';
+import { getMyParticipations } from './participationController.js';
+import socket from '../socket.js';
 
 // @desc    Get auctions the logged-in buyer has joined
 // @route   GET /api/buyer/my-auctions
@@ -47,7 +47,7 @@ const increaseBid = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   getJoinedAuctions,
   increaseBid,
 };

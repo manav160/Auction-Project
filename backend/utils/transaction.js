@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const isRetryableTransactionError = (error) => {
   if (!error) return false;
@@ -46,4 +46,4 @@ const withTransaction = async (callback, maxRetries = 5) => {
   throw lastError;
 };
 
-module.exports = { withTransaction };
+export { withTransaction };

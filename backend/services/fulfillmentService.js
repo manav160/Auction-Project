@@ -1,11 +1,11 @@
-const Auction = require('../models/Auction');
-const User = require('../models/User');
-const Wallet = require('../models/Wallet');
-const WalletService = require('./walletService');
-const LedgerService = require('./ledgerService');
-const PlatformSettingsService = require('./platformSettingsService');
-const { withTransaction } = require('../utils/transaction');
-const { scheduleEscrowRelease, cancelEscrowRelease } = require('../utils/queue');
+import Auction from '../models/Auction.js';
+import User from '../models/User.js';
+import Wallet from '../models/Wallet.js';
+import WalletService from './walletService.js';
+import LedgerService from './ledgerService.js';
+import PlatformSettingsService from './platformSettingsService.js';
+import { withTransaction } from '../utils/transaction.js';
+import { scheduleEscrowRelease, cancelEscrowRelease } from '../utils/queue.js';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -323,4 +323,4 @@ class FulfillmentService {
   }
 }
 
-module.exports = FulfillmentService;
+export default FulfillmentService;

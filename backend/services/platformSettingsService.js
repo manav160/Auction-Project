@@ -1,4 +1,4 @@
-const PlatformSettings = require('../models/PlatformSettings');
+import PlatformSettings from '../models/PlatformSettings.js';
 
 class PlatformSettingsService {
   static cachedSettings = null;
@@ -18,7 +18,9 @@ class PlatformSettingsService {
       } catch (err) {
         if (err.code === 11000) {
           settings = await PlatformSettings.findOne({ key: 'DEFAULT_SETTINGS' });
-        } else {
+        } 
+        // Because key has unique: true, MongoDB lets the first request succeed and rejects the second one with duplicate key error 11000
+        else {
           throw err;
         }
       }
@@ -33,6 +35,7 @@ class PlatformSettingsService {
     this.cachedSettings = null;
     this.lastFetchTime = 0;
   }
+// Clears the saved memory copy so the very next getSettings() call is forced to go back to MongoDB for fresh values.
 
   static async updateSettings(updates) {
     const settings = await PlatformSettings.findOneAndUpdate(
@@ -45,4 +48,4 @@ class PlatformSettingsService {
   }
 }
 
-module.exports = PlatformSettingsService;
+export default PlatformSettingsService;

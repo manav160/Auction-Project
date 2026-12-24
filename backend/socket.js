@@ -1,8 +1,9 @@
+import { Server } from 'socket.io';
+
 let io;
 
-module.exports = {
+export default {
   init: (httpServer) => {
-    const { Server } = require('socket.io');
     io = new Server(httpServer, {
       cors: {
         origin: '*', // In production, replace with frontend URL

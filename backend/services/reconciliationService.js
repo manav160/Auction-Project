@@ -1,5 +1,5 @@
-const Wallet = require('../models/Wallet');
-const LedgerEntry = require('../models/LedgerEntry');
+import Wallet from '../models/Wallet.js';
+import LedgerEntry from '../models/LedgerEntry.js';
 
 class ReconciliationService {
   static async runReconciliation() {
@@ -44,4 +44,4 @@ class ReconciliationService {
   }
 }
 
-module.exports = ReconciliationService;
+export default ReconciliationService;

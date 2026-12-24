@@ -1,10 +1,10 @@
-const express = require('express');
+import express from 'express';
 const router = express.Router();
-const { getWallet, deposit, withdraw } = require('../controllers/walletController');
-const { protect } = require('../middleware/authMiddleware');
+import { getWallet, deposit, withdraw } from '../controllers/walletController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 router.get('/', protect, getWallet);
 router.post('/deposit', protect, deposit);
 router.post('/withdraw', protect, withdraw);
 
-module.exports = router;
+export default router;

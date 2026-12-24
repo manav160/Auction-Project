@@ -1,6 +1,6 @@
-const Participation = require('../models/Participation');
-const Auction = require('../models/Auction');
-const { enrichAuctions } = require('../utils/enricher');
+import Participation from '../models/Participation.js';
+import Auction from '../models/Auction.js';
+import { enrichAuctions } from '../utils/enricher.js';
 
 // @desc    Get logged-in user's participations
 // @route   GET /api/participations/me
@@ -58,7 +58,7 @@ const getAuctionParticipants = async (req, res) => {
   }
 };
 
-module.exports = {
+export {
   getMyParticipations,
   checkParticipation,
   getAuctionParticipants,

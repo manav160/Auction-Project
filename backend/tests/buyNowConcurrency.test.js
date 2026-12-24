@@ -1,23 +1,28 @@
 // Fix DNS resolution for MongoDB Atlas on Windows
-const dns = require('dns');
+import dns from 'dns';
 dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
-const mongoose = require('mongoose');
-const dotenv = require('dotenv');
-const path = require('path');
-const assert = require('assert');
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+import path from 'path';
+import assert from 'assert';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
-const User = require('../models/User');
-const Wallet = require('../models/Wallet');
-const Auction = require('../models/Auction');
-const Transaction = require('../models/Transaction');
-const LedgerEntry = require('../models/LedgerEntry');
-const AuctionService = require('../services/auctionService');
-const WalletService = require('../services/walletService');
-const BiddingService = require('../services/biddingService');
-const PlatformSettingsService = require('../services/platformSettingsService');
+import User from '../models/User.js';
+import Wallet from '../models/Wallet.js';
+import Auction from '../models/Auction.js';
+import Transaction from '../models/Transaction.js';
+import LedgerEntry from '../models/LedgerEntry.js';
+import Participation from '../models/Participation.js';
+import AuctionService from '../services/auctionService.js';
+import WalletService from '../services/walletService.js';
+import BiddingService from '../services/biddingService.js';
+import PlatformSettingsService from '../services/platformSettingsService.js';
 
 // Helper to create test user with wallet
 async function createTestUser(name, email, initialBalance = 15000) {
@@ -276,7 +281,6 @@ async function runTests() {
     const bidder = await createTestUser('Bidder8', 'bidder8@test.com', 20000);
 
     // Place a bid first
-    const Participation = require('../models/Participation');
     await Participation.create({ auctionId: auction._id, userId: bidder._id });
     await BiddingService.placeBid({ auctionId: auction._id, userId: bidder._id, amount: 2000 });
 

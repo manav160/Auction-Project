@@ -1,11 +1,11 @@
-const Auction = require('../models/Auction');
-const Participation = require('../models/Participation');
-const Transaction = require('../models/Transaction');
-const { scheduleAuction, cancelAuction, scheduleStart, cancelScheduledStart } = require('../utils/queue');
-const { withTransaction } = require('../utils/transaction');
-const WalletService = require('./walletService');
-const PlatformSettingsService = require('./platformSettingsService');
-const socket = require('../socket');
+import Auction from '../models/Auction.js';
+import Participation from '../models/Participation.js';
+import Transaction from '../models/Transaction.js';
+import { scheduleAuction, cancelAuction, scheduleStart, cancelScheduledStart } from '../utils/queue.js';
+import { withTransaction } from '../utils/transaction.js';
+import WalletService from './walletService.js';
+import PlatformSettingsService from './platformSettingsService.js';
+import socket from '../socket.js';
 
 class AuctionService {
   static async scheduleAuctionEnd(auction) {
@@ -378,4 +378,4 @@ class AuctionService {
   }
 }
 
-module.exports = AuctionService;
+export default AuctionService;

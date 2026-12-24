@@ -1,8 +1,9 @@
-const mongoose = require('mongoose');
-const Auction = require('../models/Auction');
-const Participation = require('../models/Participation');
-const WalletService = require('./walletService');
-const Transaction = require('../models/Transaction');
+import mongoose from 'mongoose';
+import Auction from '../models/Auction.js';
+import Participation from '../models/Participation.js';
+import WalletService from './walletService.js';
+import Transaction from '../models/Transaction.js';
+import AuctionService from './auctionService.js';
 
 class BiddingService {
   static MAX_RETRIES = 5;
@@ -260,7 +261,6 @@ class BiddingService {
         updatedAuction.bids[updatedAuction.bids.length - 1];
 
       if (extended) {
-        const AuctionService = require('./auctionService');
         await AuctionService.scheduleAuctionEnd(updatedAuction);
       }
 
@@ -309,4 +309,4 @@ class BiddingService {
   }
 }
 
-module.exports = BiddingService;
+export default BiddingService;

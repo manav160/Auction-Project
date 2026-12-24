@@ -1,5 +1,5 @@
-const Participation = require('../models/Participation');
-const Watchlist = require('../models/Watchlist');
+import Participation from '../models/Participation.js';
+import Watchlist from '../models/Watchlist.js';
 
 /**
  * Enriches a single auction object with user-specific context (isOwner, isParticipated, userBid, etc.)
@@ -75,4 +75,4 @@ const enrichAuctions = async (auctions, userId) => {
   });
 };
 
-module.exports = { enrichAuction, enrichAuctions };
+export { enrichAuction, enrichAuctions };

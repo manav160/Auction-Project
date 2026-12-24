@@ -81,7 +81,7 @@
     return cancelAuction(`escrow-${auctionId}`);
   }
 
-  module.exports = {
+  export {
     scheduleAuction,
     cancelAuction,
     scheduleStart,

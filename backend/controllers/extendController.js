@@ -1,8 +1,8 @@
-const Auction = require('../models/Auction');
-const WalletService = require('../services/walletService');
-const AuctionService = require('../services/auctionService');
-const PlatformSettingsService = require('../services/platformSettingsService');
-const { withTransaction } = require('../utils/transaction');
+import Auction from '../models/Auction.js';
+import WalletService from '../services/walletService.js';
+import AuctionService from '../services/auctionService.js';
+import PlatformSettingsService from '../services/platformSettingsService.js';
+import { withTransaction } from '../utils/transaction.js';
 
 // @desc    Extend an auction by N days (default 1)
 // @route   POST /api/extend or POST /api/extend/:id or POST /api/auctions/:id/extend
@@ -100,4 +100,4 @@ const extendAuction = async (req, res) => {
   }
 };
 
-module.exports = { extendAuction };
+export { extendAuction };

@@ -1,6 +1,6 @@
-const Auction = require('../models/Auction');
-const BiddingService = require('../services/biddingService');
-const socket = require('../socket');
+import Auction from '../models/Auction.js';
+import BiddingService from '../services/biddingService.js';
+import socket from '../socket.js';
 
 // @desc    Place a bid on an auction
 // @route   POST /api/bid or POST /api/auctions/:id/bid
@@ -62,4 +62,4 @@ const getBidHistory = async (req, res) => {
   }
 };
 
-module.exports = { placeBid, getBidHistory };
+export { placeBid, getBidHistory };

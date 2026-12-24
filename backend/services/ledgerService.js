@@ -1,5 +1,5 @@
-const Transaction = require('../models/Transaction');
-const LedgerEntry = require('../models/LedgerEntry');
+import Transaction from '../models/Transaction.js';
+import LedgerEntry from '../models/LedgerEntry.js';
 
 class LedgerService {
   /**
@@ -55,4 +55,4 @@ class LedgerService {
   }
 }
 
-module.exports = LedgerService;
+export default LedgerService;
