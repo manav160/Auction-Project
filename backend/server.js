@@ -10,7 +10,6 @@ import connectDB from './config/db.js';
 import socket from './socket.js';
 import AuctionService from './services/auctionService.js';
 import FulfillmentService from './services/fulfillmentService.js';
-import ReconciliationService from './services/reconciliationService.js';
 import PlatformSettingsService from './services/platformSettingsService.js';
 import WalletService from './services/walletService.js';
 import authRoutes from './routes/auth.js';
@@ -50,11 +49,6 @@ const PORT = process.env.PORT || 3001;
 
 // Connect to DB, run background checks, recover timers, and start server
 connectDB().then(async () => {
-  // Background reconciliation check
-  ReconciliationService.runReconciliation().catch((err) => {
-    console.error('[Reconciliation] Error:', err);
-  });
-
   // Initialize Platform Settings cache & internal wallets
   await PlatformSettingsService.getSettings();
   await WalletService.getGatewayWallet();
