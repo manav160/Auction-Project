@@ -50,9 +50,7 @@ const AuctionBiddingControls = ({
       {!auction.isParticipated && (
         <div className="join-action-box">
           <button onClick={onJoinToggle} className="btn-primary-action join-btn">
-            {auction.entryFee > 0 
-              ? `Pay ${formatCurrency(auction.entryFee)} Refundable Deposit & Join` 
-              : 'Join Auction'}
+            Join Auction
           </button>
         </div>
       )}

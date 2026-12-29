@@ -19,7 +19,6 @@ const HomePage = () => {
   const [category, setCategory] = useState('');
   const [condition, setCondition] = useState('');
   const [listingType, setListingType] = useState('');
-  const [entryFeeType, setEntryFeeType] = useState('');
   const [hasBuyNow, setHasBuyNow] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -42,7 +41,6 @@ const HomePage = () => {
         if (filtersToApply.category) params.append('category', filtersToApply.category);
         if (filtersToApply.condition) params.append('condition', filtersToApply.condition);
         if (filtersToApply.listingType) params.append('listingType', filtersToApply.listingType);
-        if (filtersToApply.entryFeeType) params.append('entryFeeType', filtersToApply.entryFeeType);
         if (filtersToApply.hasBuyNow) params.append('hasBuyNow', 'true');
         if (filtersToApply.minPrice) params.append('minPrice', filtersToApply.minPrice);
         if (filtersToApply.maxPrice) params.append('maxPrice', filtersToApply.maxPrice);
@@ -87,7 +85,6 @@ const HomePage = () => {
       category,
       condition,
       listingType,
-      entryFeeType,
       hasBuyNow,
       minPrice,
       maxPrice,
@@ -106,7 +103,6 @@ const HomePage = () => {
     setCategory('');
     setCondition('');
     setListingType('');
-    setEntryFeeType('');
     setHasBuyNow(false);
     setMinPrice('');
     setMaxPrice('');
@@ -122,7 +118,7 @@ const HomePage = () => {
     setPage(newPage);
     if (isFilterApplied) {
       loadAuctions({
-        search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort
+        search, status, category, condition, listingType, hasBuyNow, minPrice, maxPrice, sort
       }, newPage);
     } else {
       loadAuctions(null, newPage);
@@ -145,7 +141,7 @@ const HomePage = () => {
   }, []);
 
   const isAnyFilterActive = isFilterApplied || Boolean(
-    search || status || category || condition || listingType || entryFeeType || hasBuyNow || minPrice || maxPrice
+    search || status || category || condition || listingType || hasBuyNow || minPrice || maxPrice
   );
 
   return (
@@ -169,7 +165,7 @@ const HomePage = () => {
               onChange={(val) => {
                 setSort(val);
                 if (isFilterApplied) {
-                  loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
+                  loadAuctions({ search, status, category, condition, listingType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
                 } else {
                   loadAuctions({ sort: val }, page);
                 }
@@ -205,8 +201,6 @@ const HomePage = () => {
           setListingType={setListingType}
           status={status}
           setStatus={setStatus}
-          entryFeeType={entryFeeType}
-          setEntryFeeType={setEntryFeeType}
           hasBuyNow={hasBuyNow}
           setHasBuyNow={setHasBuyNow}
           minPrice={minPrice}
@@ -235,7 +229,7 @@ const HomePage = () => {
                 onChange={(val) => {
                   setSort(val);
                   if (isFilterApplied) {
-                    loadAuctions({ search, status, category, condition, listingType, entryFeeType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
+                    loadAuctions({ search, status, category, condition, listingType, hasBuyNow, minPrice, maxPrice, sort: val }, page);
                   } else {
                     loadAuctions({ sort: val }, page);
                   }

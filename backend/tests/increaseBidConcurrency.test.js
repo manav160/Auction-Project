@@ -50,7 +50,7 @@ async function createTestAuction(sellerId, startingPrice = 5000) {
 }
 
 async function addParticipant(auctionId, userId) {
-  await Participation.create({ auctionId, userId, entryFeePaid: 0 }).catch(() => {});
+  await Participation.create({ auctionId, userId }).catch(() => {});
 }
 
 async function runTests() {

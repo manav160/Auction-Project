@@ -70,7 +70,7 @@ async function createTestAuction(sellerId, opts = {}) {
 
 async function addParticipant(auctionId, userId) {
   try {
-    await Participation.create({ auctionId, userId, entryFeePaid: 0 });
+    await Participation.create({ auctionId, userId });
   } catch (e) {
     if (e.code === 11000 && e.message.includes('auctionId_1_userId_1')) {
       // Ignore true duplicate participation

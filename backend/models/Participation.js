@@ -12,11 +12,6 @@ const participationSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
-    entryFeePaid: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
     joinedAt: {
       type: Date,
       default: Date.now,

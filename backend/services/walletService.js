@@ -10,6 +10,14 @@ class WalletService {
   static ESCROW_USER_ID = new mongoose.Types.ObjectId('111111111111111111111111');
   static GATEWAY_USER_ID = new mongoose.Types.ObjectId('222222222222222222222222');
 
+  static validateAmount(amount) {
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num < 0.01) {
+      throw new Error('Amount must be a finite number of at least 0.01.');
+    }
+    return num;
+  }
+
   static async getOrCreateWallet(userId, initialBalance = 0, session = null) {
     let wallet = await Wallet.findOne({ userId }).session(session);
     if (!wallet) {
@@ -66,7 +74,7 @@ class WalletService {
     const wallet = await this.getWalletByUserId(userId, session);
     const result = await Wallet.findOneAndUpdate(
       { _id: wallet._id, availableBalance: { $gte: amount } },
-      { $inc: { availableBalance: -amount, lockedBalance: amount, version: 1 } },
+      { $inc: { availableBalance: -amount, lockedBalance: amount, version: wallet.version } },
       { session, returnDocument: 'after' }
     );
 
@@ -97,7 +105,7 @@ class WalletService {
     const wallet = await this.getWalletByUserId(userId, session);
     const result = await Wallet.findOneAndUpdate(
       { _id: wallet._id, lockedBalance: { $gte: amount } },
-      { $inc: { availableBalance: amount, lockedBalance: -amount, version: 1 } },
+      { $inc: { availableBalance: amount, lockedBalance: -amount, version: wallet.version } },
       { session, returnDocument: 'after' }
     );
 
@@ -128,7 +136,7 @@ class WalletService {
     const wallet = await this.getWalletByUserId(userId, session);
     const updatedWallet = await Wallet.findOneAndUpdate(
       { _id: wallet._id, availableBalance: { $gte: amount } },
-      { $inc: { availableBalance: -amount, version: 1 } },
+      { $inc: { availableBalance: -amount, version: wallet.version } },
       { session, returnDocument: 'after' }
     );
 
@@ -167,92 +175,6 @@ class WalletService {
       idempotencyKey: `premium-fee-${auctionId}`,
       description: 'Premium Listing Upgrade Fee'
     }, session);
-  }
-
-  /**
-   * Buyer pays Refundable Entry Deposit for an auction (100% held in Escrow).
-   */
-  static async payEntryFee({ buyerId, entryFee, auctionId }, session) {
-    const idempotencyKey = `entry-fee-${auctionId}-${buyerId}`;
-    if (await this.checkIdempotency(idempotencyKey, session)) {
-      return await this.getWalletByUserId(buyerId, session);
-    }
-
-    const buyerWallet = await this.getWalletByUserId(buyerId, session);
-    const updatedBuyer = await Wallet.findOneAndUpdate(
-      { _id: buyerWallet._id, availableBalance: { $gte: entryFee } },
-      { $inc: { availableBalance: -entryFee, version: 1 } },
-      { session, returnDocument: 'after' }
-    );
-
-    if (!updatedBuyer) {
-      throw new Error(`Insufficient funds to pay refundable entry deposit (Available: ₹${buyerWallet.availableBalance}, Deposit: ₹${entryFee})`);
-    }
-
-    const escrowWallet = await this.getEscrowWallet(session);
-    await Wallet.findOneAndUpdate({ _id: escrowWallet._id }, { $inc: { lockedBalance: entryFee, version: 1 } }, { session });
-
-    await LedgerService.recordTransaction(
-      {
-        referenceType: 'ENTRY_FEE_PAYMENT',
-        referenceId: auctionId,
-        idempotencyKey,
-        description: `Refundable entry deposit locked in escrow (₹${entryFee})`
-      },
-      [
-        { walletId: buyerWallet._id, type: 'DEBIT', balanceType: 'AVAILABLE', amount: entryFee },
-        { walletId: escrowWallet._id, type: 'CREDIT', balanceType: 'LOCKED', amount: entryFee }
-      ],
-      session
-    );
-
-    return updatedBuyer;
-  }
-
-  /**
-   * Refund 100% of entry deposit from Escrow back to a participant
-   */
-  static async refundEntryFee({ buyerId, entryFeePaid, auctionId, reason = 'Unjoined auction', idempotencyKey = null }, session) {
-    if (entryFeePaid <= 0) return;
-
-    const txKey = idempotencyKey || `entry-fee-refund-${auctionId}-${buyerId}`;
-    if (await this.checkIdempotency(txKey, session)) {
-      return await this.getWalletByUserId(buyerId, session);
-    }
-
-    const buyerWallet = await this.getWalletByUserId(buyerId, session);
-    const escrowWallet = await this.getEscrowWallet(session);
-    const updatedEscrow = await Wallet.findOneAndUpdate(
-      { _id: escrowWallet._id, lockedBalance: { $gte: entryFeePaid } },
-      { $inc: { lockedBalance: -entryFeePaid, version: 1 } },
-      { session, returnDocument: 'after' }
-    );
-
-    if (!updatedEscrow) {
-      throw new Error(`Insufficient escrow balance to refund deposit (Escrow Locked: ₹${escrowWallet.lockedBalance}, Refund: ₹${entryFeePaid})`);
-    }
-
-    const updatedBuyer = await Wallet.findOneAndUpdate(
-      { _id: buyerWallet._id },
-      { $inc: { availableBalance: entryFeePaid, version: 1 } },
-      { session, returnDocument: 'after' }
-    );
-
-    await LedgerService.recordTransaction(
-      {
-        referenceType: 'ENTRY_FEE_REFUND',
-        referenceId: auctionId,
-        idempotencyKey: txKey,
-        description: `Entry deposit refund: ${reason}`
-      },
-      [
-        { walletId: escrowWallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount: entryFeePaid },
-        { walletId: buyerWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount: entryFeePaid }
-      ],
-      session
-    );
-
-    return updatedBuyer;
   }
 
   /**

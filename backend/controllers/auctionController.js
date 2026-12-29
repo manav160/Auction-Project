@@ -78,7 +78,7 @@ const sanitizeBidIncrementOptions = (rawOptions) => {
 /**
  * Builds MongoDB query filter from request parameters
  */
-const buildAuctionFilter = ({ status, q, search, category, condition, listingType, hasBuyNow, entryFeeType, minPrice, maxPrice }) => {
+const buildAuctionFilter = ({ status, q, search, category, condition, listingType, hasBuyNow, minPrice, maxPrice }) => {
   const filter = {};
 
   if (status === 'active') filter.status = 'ACTIVE';
@@ -89,8 +89,6 @@ const buildAuctionFilter = ({ status, q, search, category, condition, listingTyp
   if (category && category !== 'all') filter.category = category;
   if (condition && condition !== 'all') filter.condition = condition.toUpperCase();
   if (hasBuyNow === 'true') filter.buyNowPrice = { $ne: null, $gt: 0 };
-  if (entryFeeType === 'FREE') filter.entryFee = 0;
-  if (entryFeeType === 'PAID') filter.entryFee = { $gt: 0 };
 
   if (minPrice || maxPrice) {
     filter.startingPrice = {};
@@ -204,7 +202,7 @@ const createAuction = async (req, res) => {
     const {
       title, description, startingPrice, buyNowPrice, category = 'Other', condition = 'NEW',
       startDate, endDate, bidIncrementOptions,
-      listingType = 'STANDARD', entryFee = 0
+      listingType = 'STANDARD'
     } = req.body;
 
     if (!title || !description || startingPrice == null || !endDate) {
@@ -239,16 +237,8 @@ const createAuction = async (req, res) => {
       }
     }
 
-    const numericEntryFee = parseFloat(entryFee) || 0;
-    if (numericEntryFee < 0 || numericEntryFee > settings.maxEntryFee) {
-      return res.status(400).json({ message: `Entry fee must be between ₹0 and ₹${settings.maxEntryFee}` });
-    }
-
     const isPremium = listingType.toUpperCase() === 'PREMIUM';
     const finalValueCommissionPct = isPremium ? settings.premiumCommissionPct : settings.standardCommissionPct;
-    const allowedMaxParticipants = isPremium
-      ? settings.maxPremiumParticipants
-      : settings.maxStandardParticipants;
 
     const imageUrl = req.file ? req.file.path : null;
     const effectiveStartDate = startDate ? new Date(startDate) : new Date();
@@ -270,11 +260,9 @@ const createAuction = async (req, res) => {
         imageUrl,
         sellerId: req.user.id,
         bidIncrementOptions: sanitizedIncrements,
-        maxParticipants: allowedMaxParticipants,
         endCondition: 'time',
         listingType: isPremium ? 'PREMIUM' : 'STANDARD',
         premiumFeePaid: isPremium ? settings.premiumListingFee : 0,
-        entryFee: numericEntryFee,
         finalValueCommissionPct,
         status: initialStatus
       }], { session, ordered: true });

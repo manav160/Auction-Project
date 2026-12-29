@@ -1,5 +1,4 @@
 import Auction from '../models/Auction.js';
-import Participation from '../models/Participation.js';
 import Transaction from '../models/Transaction.js';
 import { scheduleAuction, cancelAuction, scheduleStart, cancelScheduledStart } from '../utils/queue.js';
 import { withTransaction } from '../utils/transaction.js';
@@ -52,23 +51,6 @@ class AuctionService {
     }
   }
 
-  static async refundAllParticipationDeposits(auctionId, reason, session) {
-    const participations = await Participation.find({ auctionId }).session(session);
-    for (const participation of participations) {
-      if (participation.entryFeePaid > 0) {
-        await WalletService.refundEntryFee(
-          {
-            buyerId: participation.userId,
-            entryFeePaid: participation.entryFeePaid,
-            auctionId,
-            reason
-          },
-          session
-        );
-      }
-    }
-  }
-
   static async finalizeAuction(auctionId) {
     const settings = await PlatformSettingsService.getSettings();
 
@@ -93,12 +75,6 @@ class AuctionService {
           finalValueCommissionPct: commission,
           auctionId: auction._id
         },
-        session
-      );
-
-      await this.refundAllParticipationDeposits(
-        auction._id,
-        status === 'COMPLETED' ? 'Auction completed' : 'Auction ended unsold',
         session
       );
 
@@ -226,12 +202,6 @@ class AuctionService {
         { session }
       );
 
-      await this.refundAllParticipationDeposits(
-        previousAuction._id,
-        'Auction settled via Buy Now',
-        session
-      );
-
       return await Auction.findById(auctionId).session(session);
     });
 
@@ -281,8 +251,6 @@ class AuctionService {
         err.statusCode = 400;
         throw err;
       }
-
-      await this.refundAllParticipationDeposits(auctionId, 'Auction canceled', session);
 
       return await Auction.findById(auctionId).session(session);
     });

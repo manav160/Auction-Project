@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { Search, SlidersHorizontal, RotateCcw, X } from 'lucide-react';
 import CustomSelect from './CustomSelect';
-import { CATEGORIES, CONDITIONS, LISTING_TIERS, ENTRY_FEE_OPTIONS } from '../utils/constants';
+import { CATEGORIES, CONDITIONS, LISTING_TIERS } from '../utils/constants';
 
 const AuctionFilterSidebar = ({
   search,
@@ -14,8 +14,6 @@ const AuctionFilterSidebar = ({
   setListingType,
   status,
   setStatus,
-  entryFeeType,
-  setEntryFeeType,
   hasBuyNow,
   setHasBuyNow,
   minPrice,
@@ -143,17 +141,6 @@ const AuctionFilterSidebar = ({
               All
             </button>
           </div>
-        </div>
-
-        {/* Entry Deposit Filter */}
-        <div className="form-group">
-          <label className="form-label">Entry Deposit</label>
-          <CustomSelect
-            options={ENTRY_FEE_OPTIONS}
-            value={entryFeeType}
-            onChange={(val) => setEntryFeeType(val)}
-            placeholder="Any Entry Deposit"
-          />
         </div>
 
         {/* Buy Now Checkbox */}

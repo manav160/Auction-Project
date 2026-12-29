@@ -29,14 +29,6 @@ const AuctionInfoGrid = ({
         </div>
       )}
 
-      {/* Entry Fee */}
-      <div className="info-tile">
-        <span className="info-label">Refundable Deposit</span>
-        <span className="info-value">
-          {auction.entryFee > 0 ? formatCurrency(auction.entryFee) : 'Free'}
-        </span>
-      </div>
-
       {/* User's Highest Bid */}
       {auction.userBid && (
         <div className="info-tile user-bid-tile">
@@ -59,7 +51,7 @@ const AuctionInfoGrid = ({
       <div className="info-tile">
         <span className="info-label">Participants</span>
         <span className="info-value">
-          {`${auction.participantsCount || 0} / ${auction.maxParticipants || 15} max`}
+          {`${auction.participantsCount || 0} Participants`}
         </span>
       </div>
     </div>

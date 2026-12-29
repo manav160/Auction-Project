@@ -120,7 +120,7 @@ const AuctionCard = ({ auction, onExtend, onToggleWatchlist }) => {
 
           {/* Compact Footer: Countdown & Participants */}
           <div className="card-meta-details" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-            <span>{auction.participantsCount || 0} / {auction.maxParticipants || 15} joined</span>
+            <span>{auction.participantsCount || 0} Participants</span>
             {timeRemaining && (
               <span className={`countdown-val ${timeRemaining.urgency === 'critical' ? 'countdown-critical' : timeRemaining.urgency === 'warning' ? 'countdown-warning' : ''}`}>
                 {isLive ? timeRemaining.text : 'Ended'}

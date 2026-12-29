@@ -190,18 +190,15 @@ const AuctionDetailPage = () => {
       }
       const confirmed = await showConfirm({
         title: 'Unjoin Auction',
-        message: 'Are you sure you want to unjoin this auction? 100% of your refundable entry deposit will be returned to your wallet.',
+        message: 'Are you sure you want to unjoin this auction?',
         confirmText: 'Unjoin',
         confirmVariant: 'warning'
       });
       if (!confirmed) return;
     } else {
-      const entryFeeMsg = auction.entryFee > 0 
-        ? `Joining requires a refundable entry deposit of ${formatCurrency(auction.entryFee)}. 100% of the deposit is refunded when the auction ends. Proceed?` 
-        : 'Are you sure you want to join this auction?';
       const confirmed = await showConfirm({
         title: 'Join Auction',
-        message: entryFeeMsg,
+        message: 'Are you sure you want to join this auction?',
         confirmText: 'Join Now',
         confirmVariant: 'primary'
       });

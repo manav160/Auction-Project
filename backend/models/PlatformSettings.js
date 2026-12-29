@@ -27,36 +27,11 @@ const platformSettingsSchema = new mongoose.Schema({
     min: 0,
     max: 100
   },
-  entryFeeCommissionPct: {
-    type: Number,
-    required: true,
-    default: 0,
-    min: 0,
-    max: 100
-  },
   extensionFee: {
     type: Number,
     required: true,
     default: 100,
     min: 0
-  },
-  maxEntryFee: {
-    type: Number,
-    required: true,
-    default: 1000,
-    min: 0
-  },
-  maxStandardParticipants: {
-    type: Number,
-    required: true,
-    default: 15,
-    min: 1
-  },
-  maxPremiumParticipants: {
-    type: Number,
-    required: true,
-    default: 100,
-    min: 1
   },
   nonShipmentPenaltyPct: {
     type: Number,

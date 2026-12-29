@@ -31,12 +31,6 @@ export const LISTING_TIERS = [
   { value: 'PREMIUM', label: 'Premium Tier' }
 ];
 
-export const ENTRY_FEE_OPTIONS = [
-  { value: '', label: 'Any Entry Deposit' },
-  { value: 'FREE', label: 'Free Entry' },
-  { value: 'PAID', label: 'Deposit Required' }
-];
-
 export const STATUS_META = {
   DRAFT: { label: 'Draft', css: 'status-draft', icon: null },
   SCHEDULED: { label: 'Scheduled', css: 'status-scheduled', icon: Clock },

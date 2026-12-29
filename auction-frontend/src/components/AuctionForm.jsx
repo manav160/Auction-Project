@@ -19,12 +19,10 @@ const AuctionForm = ({ onAuctionCreated }) => {
     endDate: '',
     bidIncrementOptions: [100, 500, 1000],
     listingType: 'STANDARD',
-    entryFee: 0,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const panelRef = useRef(null);
-  const maxRoomCapacity = formData.listingType === 'PREMIUM' ? 100 : 15;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -51,7 +49,6 @@ const AuctionForm = ({ onAuctionCreated }) => {
       const payload = {
         ...formData,
         startingPrice: parsedStart,
-        entryFee: parseFloat(formData.entryFee) || 0,
         endDate: formData.endDate || defaultEnd,
         buyNowPrice: parsedBuyNow,
         category: formData.category,
@@ -65,7 +62,7 @@ const AuctionForm = ({ onAuctionCreated }) => {
         title: '', description: '', startingPrice: '',
         startDate: '', endDate: '',
         bidIncrementOptions: [100, 500, 1000],
-        listingType: 'STANDARD', entryFee: 0,
+        listingType: 'STANDARD',
         category: 'Other', condition: 'NEW', buyNowPrice: ''
       });
       animateAuctionSuccess(panelRef.current);
@@ -163,21 +160,6 @@ const AuctionForm = ({ onAuctionCreated }) => {
               min="10" 
             />
           </div>
-
-          <div style={{ flex: 1 }}>
-            <label className="form-label">Refundable Entry Deposit (₹)</label>
-            <input 
-              type="number" 
-              name="entryFee" 
-              placeholder="0" 
-              value={formData.entryFee}
-              onChange={handleChange} 
-              className="form-field" 
-              min="0" 
-              max="1000" 
-            />
-            <span className="form-hint" style={{ fontSize: '0.75rem' }}>₹0 = Free Entry · 100% refunded when auction ends</span>
-          </div>
         </div>
 
         {/* Buy Now Price */}
@@ -227,17 +209,6 @@ const AuctionForm = ({ onAuctionCreated }) => {
           />
           <span className="form-hint" style={{ fontSize: '0.75rem' }}>
             Auctions run until this scheduled end time (with anti-sniping extensions) or Buy Now
-          </span>
-        </div>
-
-        {/* Tier Room Capacity */}
-        <div className="form-group">
-          <label className="form-label">Max Room Capacity</label>
-          <div className="form-field" style={{ opacity: 0.9, cursor: 'default' }}>
-            {maxRoomCapacity} participants ({formData.listingType === 'PREMIUM' ? 'Premium Tier' : 'Standard Tier'})
-          </div>
-          <span className="form-hint" style={{ fontSize: '0.75rem' }}>
-            Caps how many buyers can join this room; filling the room does not close the auction early
           </span>
         </div>
 

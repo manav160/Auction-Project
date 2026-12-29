@@ -92,11 +92,6 @@ const auctionSchema = new mongoose.Schema({
     type: [Number],
     default: [100, 500, 1000]
   },
-  maxParticipants: {
-    type: Number,
-    default: 15,
-    min: 1
-  },
   participantsCount: {
     type: Number,
     default: 0,
@@ -114,11 +109,6 @@ const auctionSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
-  entryFee: {
-    type: Number,
-    default: 0,
-    min: 0
-  },
   finalValueCommissionPct: {
     type: Number,
     default: 8,
@@ -126,11 +116,6 @@ const auctionSchema = new mongoose.Schema({
     max: 100
   },
   // PlatformSettings holds the default rates (8% Standard / 5% Premium), snapshotting the rate directly onto each Auction guarantees that if an admin changes the platform commission later, already-running auctions still settle at the exact percentage the seller agreed to at creation time.
-  totalEntryFeesCollected: {
-    type: Number,
-    default: 0,
-    min: 0
-  },
   extendedDays: {
     type: Number,
     default: 0,

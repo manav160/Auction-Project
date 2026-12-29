@@ -1,10 +1,9 @@
 import Participation from '../models/Participation.js';
 import Auction from '../models/Auction.js';
-import WalletService from '../services/walletService.js';
 import { withTransaction } from '../utils/transaction.js';
 import socket from '../socket.js';
 
-// @desc    Join an auction
+// @desc    Join an auction (free)
 // @route   POST /api/join or POST /api/auctions/:id/join
 const joinAuction = async (req, res) => {
   try {
@@ -30,52 +29,25 @@ const joinAuction = async (req, res) => {
       if (auction.status !== 'ACTIVE') {
         throw new Error('Auction is not active');
       }
-      if (auction.participantsCount >= auction.maxParticipants) {
-        throw new Error(`Room is full (max ${auction.maxParticipants} participants)`);
-      }
 
       const alreadyJoined = await Participation.findOne({ auctionId, userId }).session(session);
       if (alreadyJoined) {
         return { alreadyJoined: true, participantsCount: auction.participantsCount };
       }
 
-      const wallet = await WalletService.getWalletByUserId(userId, session);
-      const minIncrement = Math.min(
-        ...(auction.bidIncrementOptions?.length ? auction.bidIncrementOptions : [100])
-      );
-      const minRequiredBid =
-        (auction.bids?.length || 0) === 0
-          ? auction.startingPrice
-          : auction.currentHighestBid + minIncrement;
-      const requiredBalance = minRequiredBid + (auction.entryFee || 0);
-      if (!wallet || wallet.availableBalance < requiredBalance) {
-        const err = new Error(
-          `Insufficient wallet balance to join. You need at least ₹${requiredBalance} (Min Required Bid ₹${minRequiredBid} + Refundable Entry Deposit ₹${auction.entryFee || 0})`
-        );
-        err.statusCode = 400;
-        throw err;
-      }
-
-      const entryFeePaid = auction.entryFee || 0;
-      if (entryFeePaid > 0) {
-        await WalletService.payEntryFee({
-          buyerId: userId,
-          entryFee: entryFeePaid,
-          auctionId: auction._id
-        }, session);
-      }
-
-      await Participation.create([{ auctionId, userId, entryFeePaid }], { session, ordered: true });
+      await Participation.create([{ auctionId, userId }], { session, ordered: true });
 
       const updatedAuction = await Auction.findOneAndUpdate(
-        { _id: auctionId, participantsCount: { $lt: auction.maxParticipants }, status: 'ACTIVE' },
-        { $inc: { participantsCount: 1, totalEntryFeesCollected: entryFeePaid } },
+        { _id: auctionId, status: 'ACTIVE' },
+        { $inc: { participantsCount: 1 } },
         { session, returnDocument: 'after' }
       );
 
-      if (!updatedAuction) throw new Error('Room is full — auction participant limit was reached concurrently.');
+      if (!updatedAuction) {
+        throw new Error('Auction is no longer active.');
+      }
 
-      return { updatedAuction, entryFeePaid };
+      return { updatedAuction };
     });
 
     if (result.alreadyJoined) {
@@ -87,7 +59,7 @@ const joinAuction = async (req, res) => {
       });
     }
 
-    const { updatedAuction, entryFeePaid } = result;
+    const { updatedAuction } = result;
 
     try {
       socket.getIo().emit('participantsUpdated', { auctionId, participantsCount: updatedAuction.participantsCount });
@@ -99,7 +71,6 @@ const joinAuction = async (req, res) => {
       success: true,
       message: 'Successfully joined the auction',
       joined: true,
-      entryFeePaid,
       participantsCount: updatedAuction.participantsCount,
       auction: updatedAuction
     });
@@ -112,14 +83,14 @@ const joinAuction = async (req, res) => {
   }
 };
 
-// @desc    Unjoin an auction (refunds entry fee if 0 bids placed)
+// @desc    Unjoin an auction (if 0 bids placed)
 // @route   DELETE /api/auctions/:id/join or DELETE /api/join/:id
 const unjoinAuction = async (req, res) => {
   try {
     const auctionId = req.params.auctionId || req.params.id || req.body?.auctionId;
     const userId = req.user.id;
 
-    const { participation, auction } = await withTransaction(async (session) => {
+    const { auction } = await withTransaction(async (session) => {
       const p = await Participation.findOne({ auctionId, userId }).session(session);
       if (!p) {
         const err = new Error('Participation not found');
@@ -134,20 +105,11 @@ const unjoinAuction = async (req, res) => {
         throw err;
       }
 
-      if (p.entryFeePaid > 0) {
-        await WalletService.refundEntryFee({
-          buyerId: userId,
-          entryFeePaid: p.entryFeePaid,
-          auctionId,
-          reason: 'User unjoined auction prior to bidding'
-        }, session);
-      }
-
       await Participation.deleteOne({ _id: p._id }).session(session);
 
       const updated = await Auction.findOneAndUpdate(
         { _id: auctionId, participantsCount: { $gt: 0 }, 'bids.userId': { $ne: userId } },
-        { $inc: { participantsCount: -1, totalEntryFeesCollected: -p.entryFeePaid } },
+        { $inc: { participantsCount: -1 } },
         { session, returnDocument: 'after' }
       );
 
@@ -155,7 +117,7 @@ const unjoinAuction = async (req, res) => {
         throw new Error('Cannot leave auction because a bid was placed concurrently or auction is no longer active.');
       }
 
-      return { participation: p, auction: updated };
+      return { auction: updated };
     });
 
     try {
@@ -168,7 +130,6 @@ const unjoinAuction = async (req, res) => {
       success: true,
       joined: false,
       message: 'Successfully left the auction.',
-      entryFeeRefunded: participation.entryFeePaid,
       participantsCount: auction.participantsCount
     });
   } catch (error) {
