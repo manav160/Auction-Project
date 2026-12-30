@@ -1,6 +1,11 @@
 import PlatformSettings from '../models/PlatformSettings.js';
 
 class PlatformSettingsService {
+  static DEFAULT_SETTINGS = {
+    key: 'DEFAULT_SETTINGS',
+    nonShipmentPenaltyMultiplier: 2
+  };
+
   static cachedSettings = null;
   static lastFetchTime = 0;
   static CACHE_TTL_MS = 60000; // 1 minute cache
@@ -26,7 +31,7 @@ class PlatformSettingsService {
     let settings = await PlatformSettings.findOne({ key: 'DEFAULT_SETTINGS' }).lean();
     if (!settings) {
       try {
-        settings = await PlatformSettings.create({ key: 'DEFAULT_SETTINGS' });
+        settings = await PlatformSettings.create(this.DEFAULT_SETTINGS);
       } catch (err) {
         if (err.code === 11000) {
           settings = await PlatformSettings.findOne({ key: 'DEFAULT_SETTINGS' }).lean();

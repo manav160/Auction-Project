@@ -33,23 +33,16 @@ const platformSettingsSchema = new mongoose.Schema({
     default: 100,
     min: 0
   },
-  nonShipmentPenaltyPct: {
+  nonShipmentPenaltyMultiplier: {
     type: Number,
     required: true,
-    default: 5,
-    min: 0,
-    max: 100
+    default: 2,
+    min: 1
   },
   minNonShipmentPenalty: {
     type: Number,
     required: true,
     default: 100,
-    min: 0
-  },
-  maxNonShipmentPenalty: {
-    type: Number,
-    required: true,
-    default: 2500,
     min: 0
   },
   maxNonShipmentStrikes: {

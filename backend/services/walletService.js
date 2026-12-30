@@ -3,6 +3,7 @@ import Wallet from '../models/Wallet.js';
 import Transaction from '../models/Transaction.js';
 import MockPayment from '../models/MockPayment.js';
 import Auction from '../models/Auction.js';
+import User from '../models/User.js';
 import LedgerService from './ledgerService.js';
 
 class WalletService {
@@ -98,26 +99,28 @@ class WalletService {
    * Unlock previously locked funds (e.g. being outbid)
    */
   static async unlockFunds({ userId, amount, referenceType, referenceId, idempotencyKey, description }, session) {
+    const validAmount = this.validateAmount(amount);
     if (await this.checkIdempotency(idempotencyKey, session)) {
       return await this.getWalletByUserId(userId, session);
     }
 
     const wallet = await this.getWalletByUserId(userId, session);
     const result = await Wallet.findOneAndUpdate(
-      { _id: wallet._id, lockedBalance: { $gte: amount } },
-      { $inc: { availableBalance: amount, lockedBalance: -amount, version: wallet.version } },
+      { _id: wallet._id, lockedBalance: { $gte: validAmount } },
+      { $inc: { availableBalance: validAmount, lockedBalance: -validAmount, version: wallet.version } },
       { session, returnDocument: 'after' }
     );
 
     if (!result) {
-      throw new Error(`Insufficient locked balance to unlock (Locked: ₹${wallet.lockedBalance}, Requested: ₹${amount})`);
+      const freshWallet = await Wallet.findById(wallet._id).session(session);
+      throw new Error(`Insufficient locked balance to unlock (Locked: ₹${freshWallet?.lockedBalance ?? wallet.lockedBalance}, Requested: ₹${validAmount})`);
     }
 
     await LedgerService.recordTransaction(
       { referenceType, referenceId, idempotencyKey, description },
       [
-        { walletId: wallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount },
-        { walletId: wallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount }
+        { walletId: wallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount: validAmount },
+        { walletId: wallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount: validAmount }
       ],
       session
     );
@@ -129,33 +132,35 @@ class WalletService {
    * Pay fee to platform (Extension fee, Premium listing fee)
    */
   static async payFee({ userId, amount, referenceType, referenceId, idempotencyKey, description }, session) {
+    const validAmount = this.validateAmount(amount);
     if (await this.checkIdempotency(idempotencyKey, session)) {
       return await this.getWalletByUserId(userId, session);
     }
 
     const wallet = await this.getWalletByUserId(userId, session);
     const updatedWallet = await Wallet.findOneAndUpdate(
-      { _id: wallet._id, availableBalance: { $gte: amount } },
-      { $inc: { availableBalance: -amount, version: wallet.version } },
+      { _id: wallet._id, availableBalance: { $gte: validAmount } },
+      { $inc: { availableBalance: -validAmount, version: wallet.version } },
       { session, returnDocument: 'after' }
     );
 
     if (!updatedWallet) {
-      throw new Error(`Insufficient funds to pay fee (Available: ₹${wallet.availableBalance}, Required Fee: ₹${amount})`);
+      const freshWallet = await Wallet.findById(wallet._id).session(session);
+      throw new Error(`Insufficient funds to pay fee (Available: ₹${freshWallet?.availableBalance ?? wallet.availableBalance}, Required Fee: ₹${validAmount})`);
     }
 
     const systemWallet = await this.getSystemWallet(session);
     await Wallet.findOneAndUpdate(
       { _id: systemWallet._id },
-      { $inc: { availableBalance: amount, version: 1 } },
+      { $inc: { availableBalance: validAmount, version: 1 } },
       { session }
     );
 
     await LedgerService.recordTransaction(
       { referenceType, referenceId, idempotencyKey, description },
       [
-        { walletId: wallet._id, type: 'DEBIT', balanceType: 'AVAILABLE', amount },
-        { walletId: systemWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount }
+        { walletId: wallet._id, type: 'DEBIT', balanceType: 'AVAILABLE', amount: validAmount },
+        { walletId: systemWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount: validAmount }
       ],
       session
     );
@@ -181,26 +186,32 @@ class WalletService {
    * Hold Seller Payout in Escrow on Auction Finalization (Winning bid minus FVF commission)
    */
   static async payoutSellerOnFinalization({ winnerId, sellerId, winningBid, finalValueCommissionPct, auctionId }, session) {
+    if (!winnerId || !winningBid || winningBid <= 0) {
+      return { grossAmount: 0, commissionAmount: 0, escrowAmount: 0 };
+    }
+
+    const validBid = this.validateAmount(winningBid);
+    const pct = Number(finalValueCommissionPct);
+    if (!Number.isFinite(pct) || pct < 0 || pct >= 100) {
+      throw new Error('Commission percentage must be between 0 and less than 100.');
+    }
+
     const escrowTxKey = `escrow-hold-${auctionId}`;
-    const commissionAmount = Math.round(winningBid * (finalValueCommissionPct / 100) * 100) / 100;
-    const escrowAmount = Number((winningBid - commissionAmount).toFixed(2));
+    const commissionAmount = Math.round(validBid * (pct / 100) * 100) / 100;
+    const escrowAmount = Number((validBid - commissionAmount).toFixed(2));
 
     if (await this.checkIdempotency(escrowTxKey, session)) {
-      return { grossAmount: winningBid, commissionAmount, escrowAmount };
+      return { grossAmount: validBid, commissionAmount, escrowAmount };
     }
 
     const winnerWallet = winnerId ? await this.getWalletByUserId(winnerId, session) : null;
     const systemWallet = await this.getSystemWallet(session);
     const escrowWallet = await this.getEscrowWallet(session);
 
-    if (winnerWallet && winningBid > 0) {
-      if (winnerWallet.lockedBalance < winningBid) {
-        throw new Error('Winner has insufficient locked funds to settle auction.');
-      }
-
+    if (winnerWallet && validBid > 0) {
       const updatedWinner = await Wallet.findOneAndUpdate(
-        { _id: winnerWallet._id, lockedBalance: { $gte: winningBid } },
-        { $inc: { lockedBalance: -winningBid, version: 1 } },
+        { _id: winnerWallet._id, lockedBalance: { $gte: validBid } },
+        { $inc: { lockedBalance: -validBid, version: 1 } },
         { session }
       );
 
@@ -214,7 +225,7 @@ class WalletService {
       }
 
       const entries = [
-        { walletId: winnerWallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount: winningBid },
+        { walletId: winnerWallet._id, type: 'DEBIT', balanceType: 'LOCKED', amount: validBid },
         { walletId: escrowWallet._id, type: 'CREDIT', balanceType: 'LOCKED', amount: escrowAmount }
       ];
       if (commissionAmount > 0) {
@@ -226,14 +237,14 @@ class WalletService {
           referenceType: 'ESCROW_HOLD_PAYOUT',
           referenceId: auctionId,
           idempotencyKey: escrowTxKey,
-          description: `Escrow hold payout (${finalValueCommissionPct}% FVF: ₹${commissionAmount}, Escrow: ₹${escrowAmount})`
+          description: `Escrow hold payout (${pct}% FVF: ₹${commissionAmount}, Escrow: ₹${escrowAmount})`
         },
         entries,
         session
       );
     }
 
-    return { grossAmount: winningBid, commissionAmount, escrowAmount };
+    return { grossAmount: validBid, commissionAmount, escrowAmount };
   }
 
   /**
@@ -302,6 +313,7 @@ class WalletService {
    * Deposit funds via Mock Payment Gateway (GATEWAY AVAILABLE DEBIT -> User AVAILABLE CREDIT)
    */
   static async depositFunds({ userId, amount, method = 'UPI', idempotencyKey }, session) {
+    const validAmount = this.validateAmount(amount);
     const txKey = idempotencyKey || `deposit-${userId}-${Date.now()}`;
     if (await this.checkIdempotency(txKey, session)) {
       return await this.getWalletByUserId(userId, session);
@@ -312,7 +324,7 @@ class WalletService {
 
     const [payment] = await MockPayment.create([{
       userId,
-      amount,
+      amount: validAmount,
       method,
       paymentType: 'WALLET_DEPOSIT',
       status: 'SUCCESS',
@@ -321,31 +333,56 @@ class WalletService {
 
     await Wallet.findOneAndUpdate(
       { _id: gatewayWallet._id },
-      { $inc: { availableBalance: -amount, version: 1 } },
+      { $inc: { availableBalance: -validAmount, version: 1 } },
       { session }
     );
 
     const updatedUser = await Wallet.findOneAndUpdate(
       { _id: userWallet._id },
-      { $inc: { availableBalance: amount, version: 1 } },
+      { $inc: { availableBalance: validAmount, version: 1 } },
       { session, returnDocument: 'after' }
     );
+
+    let depositedWallet = updatedUser;
+    let penaltySettled = 0;
+    const user = await User.findById(userId).session(session);
+    if (user && user.unpaidPenalty > 0) {
+      const autoCollect = Number(Math.min(validAmount, user.unpaidPenalty).toFixed(2));
+      if (autoCollect >= 0.01) {
+        depositedWallet = await this.payFee(
+          {
+            userId,
+            amount: autoCollect,
+            referenceType: 'SELLER_NON_SHIPMENT_PENALTY',
+            referenceId: payment._id,
+            idempotencyKey: `${txKey}-penalty`,
+            description: `Auto-settled unpaid non-shipment penalty from deposit (₹${autoCollect})`
+          },
+          session
+        );
+
+        user.unpaidPenalty = Number(Math.max(0, user.unpaidPenalty - autoCollect).toFixed(2));
+        await user.save({ session });
+        penaltySettled = autoCollect;
+      }
+    }
 
     await LedgerService.recordTransaction(
       {
         referenceType: 'WALLET_DEPOSIT',
         referenceId: payment._id,
         idempotencyKey: txKey,
-        description: `Wallet deposit of ₹${amount} via ${method}`
+        description: `Wallet deposit of ₹${validAmount} via ${method}`
       },
       [
-        { walletId: gatewayWallet._id, type: 'DEBIT', balanceType: 'AVAILABLE', amount },
-        { walletId: userWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount }
+        { walletId: gatewayWallet._id, type: 'DEBIT', balanceType: 'AVAILABLE', amount: validAmount },
+        { walletId: userWallet._id, type: 'CREDIT', balanceType: 'AVAILABLE', amount: validAmount }
       ],
       session
     );
 
-    return updatedUser;
+    depositedWallet.penaltySettled = penaltySettled;
+    return depositedWallet;
   }
 
   /**

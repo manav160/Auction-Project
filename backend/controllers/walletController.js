@@ -65,7 +65,7 @@ const deposit = async (req, res) => {
       `deposit-${req.user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     const result = await withTransaction(async (session) => {
-      let updatedWallet = await WalletService.depositFunds(
+      const updatedWallet = await WalletService.depositFunds(
         {
           userId: req.user.id,
           amount: numericAmount,
@@ -74,29 +74,10 @@ const deposit = async (req, res) => {
         },
         session
       );
-
-      const user = await User.findById(req.user.id).session(session);
-      let penaltySettled = 0;
-      if (user && (user.unpaidPenalty || 0) > 0) {
-        penaltySettled = Math.min(numericAmount, user.unpaidPenalty);
-        if (penaltySettled > 0) {
-          updatedWallet = await WalletService.payFee(
-            {
-              userId: req.user.id,
-              amount: penaltySettled,
-              referenceType: 'SELLER_NON_SHIPMENT_PENALTY',
-              referenceId: user._id,
-              idempotencyKey: `penalty-autosettle-${idempotencyKey}`,
-              description: `Auto-settled unpaid non-shipment penalty of ₹${penaltySettled} on deposit`
-            },
-            session
-          );
-          user.unpaidPenalty = Number((user.unpaidPenalty - penaltySettled).toFixed(2));
-          await user.save({ session });
-        }
-      }
-
-      return { updatedWallet, penaltySettled };
+      return {
+        updatedWallet,
+        penaltySettled: updatedWallet.penaltySettled || 0
+      };
     });
 
     res.status(201).json({

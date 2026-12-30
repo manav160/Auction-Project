@@ -103,7 +103,7 @@ const EscrowProtectionCard = ({
           </div>
           <p className="form-hint" style={{ color: '#f59e0b', margin: 0, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}>
             <AlertTriangle size={14} />
-            Warning: Failing to ship before {formatDateTime(fulfillment.shipBy)} incurs a 5% non-shipment penalty and an account strike.
+            Warning: Failing to ship before {formatDateTime(fulfillment.shipBy)} incurs a 2× commission (min ₹100) non-shipment penalty and an account strike.
           </p>
         </form>
       )}

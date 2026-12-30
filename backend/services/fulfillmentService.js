@@ -95,11 +95,14 @@ class FulfillmentService {
         throw new Error(`Insufficient escrow balance to release payout (Escrow: ₹${escrowWallet.lockedBalance}, Required: ₹${escrowAmount})`);
       }
 
-      await Wallet.findOneAndUpdate(
+      const updatedEscrow = await Wallet.findOneAndUpdate(
         { _id: escrowWallet._id, lockedBalance: { $gte: escrowAmount } },
         { $inc: { lockedBalance: -escrowAmount, version: 1 } },
         { session }
       );
+      if (!updatedEscrow) {
+        throw new Error('Insufficient escrow balance for payout/refund.');
+      }
 
       await Wallet.findOneAndUpdate(
         { _id: sellerWallet._id },
@@ -193,11 +196,10 @@ class FulfillmentService {
       const commissionAmount = existing.fulfillment.commissionAmount || 0;
       const escrowAmount = existing.fulfillment.escrowAmount || Number((grossAmount - commissionAmount).toFixed(2));
 
-      const pct = settings.nonShipmentPenaltyPct ?? 5;
+      const multiplier = settings.nonShipmentPenaltyMultiplier ?? 2;
       const minPen = settings.minNonShipmentPenalty ?? 100;
-      const maxPen = settings.maxNonShipmentPenalty ?? 2500;
-      const computedPenalty = Math.round(grossAmount * (pct / 100) * 100) / 100;
-      const clampedPenalty = Math.min(Math.max(computedPenalty, minPen), maxPen, grossAmount);
+      const rawPenalty = Number((commissionAmount * multiplier).toFixed(2));
+      const clampedPenalty = Math.min(Math.max(rawPenalty, minPen), grossAmount);
 
       const updated = await Auction.findOneAndUpdate(
         {
@@ -228,11 +230,14 @@ class FulfillmentService {
           throw new Error('Insufficient escrow balance for unshipped refund');
         }
 
-        await Wallet.findOneAndUpdate(
+        const updatedEscrow = await Wallet.findOneAndUpdate(
           { _id: escrowWallet._id, lockedBalance: { $gte: escrowAmount } },
           { $inc: { lockedBalance: -escrowAmount, version: 1 } },
           { session }
         );
+        if (!updatedEscrow) {
+          throw new Error('Insufficient escrow balance for payout/refund.');
+        }
 
         if (commissionAmount > 0) {
           await Wallet.findOneAndUpdate(
